@@ -1,6 +1,6 @@
 # D2ScriptViewer
 
-[Español](README.md) · **English**
+[Español](README.md) · **English** · [简体中文](README.zh-CN.md)
 
 Desktop viewer and editor for `media\scripts.obsp` in **Darksiders II Deathinitive Edition**
 (PC). It is written in Python, using only the standard library and tkinter.
@@ -47,12 +47,15 @@ python -m d2scriptviewer
 It opens the last file you used, the one in `D2SV_OBSP`, or the game's own file. Opening a file
 neither locks nor changes it.
 
-**Language:** the interface is available in English and in Spanish.
+**Language:** the interface is available in English, in Spanish and, as a beta, in Simplified
+Chinese.
 
 - It starts in English until you choose another language.
-- The **Idioma / Language** menu switches at once, without closing the window or losing your
-  changes, and remembers your choice.
-- `D2SV_LANG=en` (or `es`) sets the language for one session without saving it.
+- The **Idioma / Language / 语言** menu switches at once, without closing the window or losing
+  your changes, and remembers your choice.
+- `D2SV_LANG=en` (or `es`, or `zh-hans`) sets the language for one session without saving it.
+- The Chinese is an AI-assisted translation that no native speaker has reviewed yet: corrections
+  are welcome.
 - The command line is in Spanish only.
 - The open and save file dialogs and the Yes/No buttons follow the Windows language.
 
@@ -80,8 +83,8 @@ The main window:
   - That is what **Copy Property Path** and **Copy Full Path** copy (right-click).
   - If the path fails halfway, the tree stays on the last valid row, and the line under the tree
     says which part failed, with similar names.
-  - Paths copied in the Spanish interface (`Funciones.onInit.0x004E`) also work in the English
-    one, and the other way round.
+  - Paths copied in the Spanish or Chinese interface (`Funciones.onInit.0x004E`,
+    `函数.onInit.0x004E`) also work in the English one, and the other way round.
 
 ### Editing
 
@@ -164,7 +167,7 @@ Warnings:
     itself, so you can share it without distributing game data.
   - Before writing it, the tool reapplies it to the original and checks that it gives exactly the
     current file.
-  - The patch is the same whichever language you create it in, and it applies in either one. The
+  - The patch is the same whichever language you create it in, and it applies in any of them. The
     paths inside the file always use the Spanish labels of the scripts (`Funciones`…).
 - **Apply Patch…** applies a patch as pending changes, which are saved as usual and undone in
   one step with Ctrl+Z. It is useful, for example, to get your changes back after Steam restores

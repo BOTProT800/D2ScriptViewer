@@ -778,3 +778,9 @@ _merge(MESSAGES, {
 _merge(MESSAGES, {
     "cambios": "changes",
 })
+
+# i18n.py y patches.py (fase 13): el separador de una enumeración y el detalle del resumen de un parche
+_merge(MESSAGES, {
+    ("separador", ", "): ", ",
+    "{count} {kind}": "{count} {kind}",
+})

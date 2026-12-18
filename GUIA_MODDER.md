@@ -1,6 +1,6 @@
 # Guía del modder
 
-**Español** · [English](GUIA_MODDER.en.md)
+**Español** · [English](GUIA_MODDER.en.md) · [简体中文 README](README.zh-CN.md)
 
 Atajos de teclado de D2ScriptViewer y qué se suele modificar en `scripts.obsp`. El
 [README](README.md) explica la instalación, el guardado y los parches; esta guía es para
@@ -41,8 +41,9 @@ Los menús no tienen letras subrayadas. Las acciones sin atajo están en ellos: 
 Restaurar original…, Exportar a JSON y CSV…, Exportar parche…, Aplicar parche…, y Editar →
 Revertir objeto.
 
-El menú **Idioma / Language** pasa la interfaz al inglés o al español al momento, sin cerrar la
-ventana ni perder los cambios sin guardar, ni lo que se puede deshacer. Recuerda la elección. Se
+El menú **Idioma / Language / 语言** pasa la interfaz al inglés, al español o al chino
+simplificado (en beta) al momento, sin cerrar la ventana ni perder los cambios sin guardar, ni lo
+que se puede deshacer. Recuerda la elección. Se
 cierran la búsqueda en todo el archivo y los cambios pendientes, y el árbol de propiedades queda
 abierto solo hasta la fila seleccionada.
 
@@ -94,9 +95,9 @@ objeto abierto, también dentro de los nodos y tramos que no has desplegado.
   distinguir mayúsculas. En una referencia, el valor es `→` y el destino: `death_desc` encuentra
   las referencias a `death/death_desc`.
 - **Tipo** es exacto (`int32`, `float32`, `nombre`, `referencia`, `op_3A`…). La lista (↓ o la
-  flecha) trae los tipos del objeto abierto; «(cualquiera)» no filtra. En la interfaz inglesa
-  los tipos se ven y se buscan en inglés (`name`, `reference`, `call`…); `int32`, `float32`,
-  `bool` y `op_XX` no cambian.
+  flecha) trae los tipos del objeto abierto; «(cualquiera)» no filtra. En las interfaces inglesa
+  y china los tipos se ven y se buscan en su idioma (`name`, `reference`, `call`…; `名称`, `引用`,
+  `调用`…); `int32`, `float32`, `bool` y `op_XX` no cambian.
 - Un campo vacío no filtra, y los que tienen texto se combinan con «y».
 - El contador dice «3 de 7» sobre un resultado, «7 resultados» si la fila seleccionada no es
   uno, y «Sin resultados» si no hay ninguno.
@@ -137,15 +138,17 @@ Ctrl+G abre una barra entre la de búsqueda y el árbol. Escribe o pega una ruta
   tiene la lista o qué se esperaba. Si el objeto no existe, no se mueve nada y se sugieren los
   objetos de nombre parecido.
 - Los índices son números: `MoveStates[Jump]` (por el `Name` del elemento) no está disponible.
-- **En la interfaz inglesa**, las filas fijas de los scripts y los hijos de un par se ven y se
-  copian en inglés. Ctrl+G acepta las dos formas en los dos idiomas, así que las rutas de esta
-  guía valen tal cual. Los nombres del juego (campos, objetos, funciones) no cambian nunca.
+- **En las interfaces inglesa y china**, las filas fijas de los scripts y los hijos de un par se
+  ven y se copian en su idioma. Ctrl+G acepta las tres formas en los tres idiomas, así que las
+  rutas de esta guía valen tal cual. Los nombres del juego (campos, objetos, funciones) no cambian
+  nunca. En chino, los separadores de la ruta tienen que ser los ASCII (`.`, `[`, `]`, ` · `):
+  `。` o `［` no valen.
 
-  | Español | Inglés |
-  |---|---|
-  | `Versión`, `Símbolos`, `Hash de ruta`, `Grupo`, `Nombre`, `Clase base` | `Version`, `Symbols`, `Path hash`, `Group`, `Name`, `Base class` |
-  | `Miembros`, `Valores iniciales`, `Funciones`, `Estados`, `Parámetros` | `Members`, `Initial values`, `Functions`, `States`, `Parameters` |
-  | `clave`, `valor` (hijos de un par), `(raíz)` | `key`, `value`, `(root)` |
+  | Español | Inglés | Chino |
+  |---|---|---|
+  | `Versión`, `Símbolos`, `Hash de ruta`, `Grupo`, `Nombre`, `Clase base` | `Version`, `Symbols`, `Path hash`, `Group`, `Name`, `Base class` | `版本`, `符号`, `路径哈希`, `组`, `名称`, `基类` |
+  | `Miembros`, `Valores iniciales`, `Funciones`, `Estados`, `Parámetros` | `Members`, `Initial values`, `Functions`, `States`, `Parameters` | `成员`, `初始值`, `函数`, `状态`, `参数` |
+  | `clave`, `valor` (hijos de un par), `(raíz)` | `key`, `value`, `(root)` | `键`, `值`, `(根)` |
 
 | Tecla | Acción |
 |---|---|

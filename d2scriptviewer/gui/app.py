@@ -29,7 +29,7 @@ from ..edits import EditGroup
 from ..errors import D2ScriptViewerError, EditError, PathError
 from ..formats import bod, script
 from ..formats.obsp import identity_text
-from ..i18n import _, ngettext
+from ..i18n import _, join, ngettext
 from ..references import Cancelled, FileIndexes, build_indexes, references_in, slot_key
 from ..settings import DEFAULT_GAME, find_default_obsp, load_settings, save_settings
 from . import theme
@@ -180,7 +180,7 @@ class ViewerApp(tk.Tk):
         go_menu.add_command(label=_("Ir a la ruta…"), accelerator="Ctrl+G", command=self.open_goto)
         menubar.add_cascade(label=_("Ir"), menu=go_menu)
 
-        # El menú de idioma se entiende en los dos idiomas, y cada uno se nombra en el suyo.
+        # El menú de idioma se entiende en todos los idiomas, y cada uno se nombra en el suyo.
         self.language_menu = tk.Menu(menubar, tearoff=False)
         for code, name in i18n.LANGUAGES.items():
             self.language_menu.add_radiobutton(
@@ -619,7 +619,7 @@ class ViewerApp(tk.Tk):
                 ngettext("{count:,} función", "{count:,} funciones", len(body.functions)).format(count=len(body.functions)),
                 ngettext("{count:,} estado", "{count:,} estados", len(body.states)).format(count=len(body.states)),
             )
-            extra.append((_("Script"), ", ".join(parts)))
+            extra.append((_("Script"), join(parts)))
             editable = len(script.editable_leaves(body))
             extra.append((_("Editables"), ngettext("{count:,} literal o valor", "{count:,} literales o valores",
                                                    editable).format(count=editable)))
@@ -1409,10 +1409,17 @@ class ViewerApp(tk.Tk):
         _release_traces(self.object_tree)
         _release_traces(view)
         _release_traces(self.details)
+        if self._sash_after is not None:  # el de un cambio anterior apunta al panel viejo
+            self.after_cancel(self._sash_after)
+            self._sash_after = None
         for child in list(self.children.values()):
             child.destroy()
         self._decoding = None
         self._pending_location = None
+        theme.configure_styles(self)  # las fuentes dependen del idioma (fase 13)
+        # Cambiar el estilo deja pendiente un <<ThemeChanged>>: se atiende ya, y no cuando la ventana
+        # quizá esté cerrada (el bucle de eventos de Tcl es del hilo, no de la ventana).
+        self.update_idletasks()
         self._build_menu()
         self._build_ui()
         view = self.property_view
@@ -1435,7 +1442,7 @@ class ViewerApp(tk.Tk):
             for index, position in enumerate(sashes):  # type: ignore[arg-type]
                 self.pane.sashpos(index, position)
 
-        if self._sash_after is not None:
+        if self._sash_after is not None:  # el reparto por defecto que programó _build_ui
             self.after_cancel(self._sash_after)
         self._sash_after = self.after_idle(place)
         # Los paneles viejos forman ciclos: se recogen aquí, en el hilo de Tk, y no cuando al

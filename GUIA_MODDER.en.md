@@ -1,6 +1,6 @@
 # Modder's guide
 
-[Español](GUIA_MODDER.md) · **English**
+[Español](GUIA_MODDER.md) · **English** · [简体中文 README](README.zh-CN.md)
 
 D2ScriptViewer's keyboard shortcuts and what people usually change in `scripts.obsp`. The
 [README](README.en.md) covers installing, saving and patches; this guide is for working with the
@@ -41,7 +41,8 @@ to undo changes to the file.
 The menus have no underlined letters. The actions without a shortcut are in them: File → Restore
 Original…, Export to JSON and CSV…, Export Patch…, Apply Patch…, and Edit → Revert Object.
 
-The **Idioma / Language** menu switches the interface between English and Spanish at once. It
+The **Idioma / Language / 语言** menu switches the interface between English, Spanish and
+Simplified Chinese (a beta) at once. It
 does not close the window or lose your unsaved changes or your undo history, and it remembers
 your choice. The interface starts in English until you choose. Switching closes the whole-file
 search and the pending changes, and leaves the property tree open only down to the selected row.
@@ -94,8 +95,9 @@ open object, including nodes and ranges you have not expanded.
   ignoring case. On a reference, the value is `→` and the target: `death_desc` finds the
   references to `death/death_desc`.
 - **Type** is exact (`int32`, `float32`, `name`, `reference`, `op_3A`…). The list (↓ or the
-  arrow) has the types of the open object; “(any)” does not filter. In the Spanish interface the
-  types are shown and searched in Spanish; `int32`, `float32`, `bool` and `op_XX` do not change.
+  arrow) has the types of the open object; “(any)” does not filter. In the Spanish and Chinese
+  interfaces the types are shown and searched in that language; `int32`, `float32`, `bool` and
+  `op_XX` do not change.
 - An empty field does not filter, and the fields with text combine with “and”.
 - The counter says “3 of 7” on a result, “7 results” if the selected row is not one, and “No
   results” if there are none.
@@ -139,18 +141,20 @@ tree opens down to that row and selects it, even inside the ranges of long lists
 
   If the object does not exist, nothing moves and objects with similar names are suggested.
 - Indices are numbers: `MoveStates[Jump]` (by the item's `Name`) is not available.
-- **Both languages work.** The fixed rows of scripts and the children of a pair are shown in the
-  language of the interface. Ctrl+G accepts both forms in both languages, and a path copied in
-  Spanish works here as it is. The game's own names (fields, objects, functions) never change.
+- **Every language works.** The fixed rows of scripts and the children of a pair are shown in
+  the language of the interface. Ctrl+G accepts the three forms in the three languages, and a
+  path copied in Spanish or Chinese works here as it is. The game's own names (fields, objects,
+  functions) never change. In Chinese, the path separators must be the ASCII ones (`.`, `[`, `]`,
+  ` · `): `。` or `［` are not accepted.
 
-  | English | Spanish |
-  |---|---|
-  | `Version`, `Symbols`, `Path hash`, `Group`, `Name`, `Base class` | `Versión`, `Símbolos`, `Hash de ruta`, `Grupo`, `Nombre`, `Clase base` |
-  | `Members`, `Initial values`, `Functions`, `States`, `Parameters` | `Miembros`, `Valores iniciales`, `Funciones`, `Estados`, `Parámetros` |
-  | `key`, `value` (children of a pair), `(root)` | `clave`, `valor`, `(raíz)` |
+  | English | Spanish | Chinese |
+  |---|---|---|
+  | `Version`, `Symbols`, `Path hash`, `Group`, `Name`, `Base class` | `Versión`, `Símbolos`, `Hash de ruta`, `Grupo`, `Nombre`, `Clase base` | `版本`, `符号`, `路径哈希`, `组`, `名称`, `基类` |
+  | `Members`, `Initial values`, `Functions`, `States`, `Parameters` | `Miembros`, `Valores iniciales`, `Funciones`, `Estados`, `Parámetros` | `成员`, `初始值`, `函数`, `状态`, `参数` |
+  | `key`, `value` (children of a pair), `(root)` | `clave`, `valor`, `(raíz)` | `键`, `值`, `(根)` |
 
   Patch files always store the Spanish form, so a patch made in one language applies in the
-  other.
+  others.
 
 | Key | Action |
 |---|---|

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 BOTProT800
 # SPDX-License-Identifier: MIT
 
-"""Idioma de la interfaz (fase 12): catálogo, plantillas, idioma inicial, vocabulario y rutas."""
+"""Idioma de la interfaz (fases 12 y 13): catálogos, plantillas, idioma inicial, vocabulario y rutas."""
 
 from __future__ import annotations
 
@@ -16,17 +16,20 @@ from pathlib import Path
 from unittest import mock
 
 import d2scriptviewer
-from d2scriptviewer import i18n, i18n_en, settings, vocabulary
+from d2scriptviewer import i18n, i18n_en, i18n_zh_hans, settings, vocabulary
 from d2scriptviewer.document import Document
 from d2scriptviewer.formats import bod, script
 from tests import fixtures
 from tests.support import TempDirMixin, real_bytes, requires_real_file
 
 PACKAGE = Path(d2scriptviewer.__file__).parent
-#: Lo que no puede salir en una traducción inglesa.
+#: Lo que no puede salir en una traducción.
 SPANISH_MARKS = re.compile(r"[áéíóúÁÉÍÓÚñÑüÜ¿¡«»]")
-#: Módulos que definen las funciones de traducción y las llaman con textos variables.
-DYNAMIC = {"i18n.py", "i18n_en.py"}
+#: Los catálogos de la interfaz.
+CATALOGS = (i18n_en, i18n_zh_hans)
+#: Módulos que definen las funciones de traducción y las llaman con textos variables. De
+#: ``i18n.py`` solo se recogen las llamadas con textos literales (el separador de :func:`.i18n.join`).
+DYNAMIC = {"i18n.py", "i18n_en.py", "i18n_zh_hans.py"}
 
 
 def _function_name(call: ast.Call) -> str | None:
@@ -52,13 +55,14 @@ def collect_messages() -> tuple[dict[object, str], dict[tuple[str, str], str], l
     plurals: dict[tuple[str, str], str] = {}
     problems: list[str] = []
     for path in sorted(PACKAGE.rglob("*.py")):
-        if path.name in DYNAMIC:
+        if path.name in DYNAMIC - {"i18n.py"}:
             continue
         where = path.relative_to(PACKAGE).as_posix()
         tree = ast.parse(path.read_text(encoding="utf-8"))
+        found = problems if path.name not in DYNAMIC else []
         for node in ast.walk(tree):
             if isinstance(node, ast.Name) and node.id == "_" and isinstance(node.ctx, ast.Store):
-                problems.append(f"{where}:{node.lineno}: se asigna a «_», que es la función de traducción")
+                found.append(f"{where}:{node.lineno}: se asigna a «_», que es la función de traducción")
             if not isinstance(node, ast.Call):
                 continue
             name = _function_name(node)
@@ -66,7 +70,7 @@ def collect_messages() -> tuple[dict[object, str], dict[tuple[str, str], str], l
             if name == "_":
                 text = _literal(node.args[0]) if len(node.args) == 1 and not node.keywords else None
                 if text is None:
-                    problems.append(f"{place}: _() sin un texto literal")
+                    found.append(f"{place}: _() sin un texto literal")
                 else:
                     messages.setdefault(text, place)
             elif name == "N_":
@@ -74,19 +78,19 @@ def collect_messages() -> tuple[dict[object, str], dict[tuple[str, str], str], l
                 context_node = node.args[1] if len(node.args) > 1 else _keyword(node, "context")
                 context = _literal(context_node)
                 if text is None or (context_node is not None and context is None):
-                    problems.append(f"{place}: N_() sin textos literales")
+                    found.append(f"{place}: N_() sin textos literales")
                 else:
                     messages.setdefault(text if context is None else (context, text), place)
             elif name == "pgettext":
                 context, text = (_literal(arg) for arg in node.args) if len(node.args) == 2 else (None, None)
                 if context is None or text is None:
-                    problems.append(f"{place}: pgettext() sin textos literales")
+                    found.append(f"{place}: pgettext() sin textos literales")
                 else:
                     messages.setdefault((context, text), place)
             elif name == "ngettext":
                 singular, plural = (_literal(arg) for arg in node.args[:2]) if len(node.args) == 3 else (None, None)
                 if singular is None or plural is None:
-                    problems.append(f"{place}: ngettext() sin textos literales")
+                    found.append(f"{place}: ngettext() sin textos literales")
                 else:
                     plurals.setdefault((singular, plural), place)
             elif name == "Deferred":
@@ -95,7 +99,7 @@ def collect_messages() -> tuple[dict[object, str], dict[tuple[str, str], str], l
                 plural, context = _literal(plural_node), _literal(context_node)
                 if text is None or (plural_node is not None and plural is None) or (
                         context_node is not None and context is None):
-                    problems.append(f"{place}: Deferred() sin textos literales")
+                    found.append(f"{place}: Deferred() sin textos literales")
                 elif plural is not None:
                     plurals.setdefault((text, plural), place)
                 else:
@@ -110,7 +114,7 @@ def fields(text: str) -> list[tuple[str, str, str | None]]:
 
 
 class CatalogTests(unittest.TestCase):
-    """Cada texto marcado tiene su traducción inglesa, con los mismos marcadores, y no sobra ninguna."""
+    """Cada texto marcado tiene su traducción en cada catálogo, con los mismos marcadores, y no sobra ninguna."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -120,27 +124,111 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(self.problems, [])
 
     def test_every_message_is_translated(self) -> None:
-        missing = [f"{where}: {key!r}" for key, where in self.messages.items() if key not in i18n_en.MESSAGES]
-        missing += [f"{where}: {key!r}" for key, where in self.plurals.items() if key not in i18n_en.PLURALS]
-        self.assertEqual(missing, [])
+        for catalog in CATALOGS:
+            with self.subTest(catalogo=catalog.__name__):
+                missing = [f"{where}: {key!r}" for key, where in self.messages.items() if key not in catalog.MESSAGES]
+                missing += [f"{where}: {key!r}" for key, where in self.plurals.items() if key not in catalog.PLURALS]
+                self.assertEqual(missing, [])
 
     def test_no_unused_entries(self) -> None:
-        self.assertEqual(sorted(map(repr, set(i18n_en.MESSAGES) - set(self.messages))), [])
-        self.assertEqual(sorted(map(repr, set(i18n_en.PLURALS) - set(self.plurals))), [])
+        for catalog in CATALOGS:
+            with self.subTest(catalogo=catalog.__name__):
+                self.assertEqual(sorted(map(repr, set(catalog.MESSAGES) - set(self.messages))), [])
+                self.assertEqual(sorted(map(repr, set(catalog.PLURALS) - set(self.plurals))), [])
 
     def test_same_placeholders(self) -> None:
-        for key, english in i18n_en.MESSAGES.items():
-            spanish = key[1] if isinstance(key, tuple) else key
-            with self.subTest(texto=spanish):
-                self.assertEqual(fields(english), fields(spanish))
-        for (singular, plural), (english_singular, english_plural) in i18n_en.PLURALS.items():
-            with self.subTest(texto=plural):
-                self.assertEqual(fields(english_singular), fields(singular))
-                self.assertEqual(fields(english_plural), fields(plural))
+        for catalog in CATALOGS:
+            for key, translated in catalog.MESSAGES.items():
+                spanish = key[1] if isinstance(key, tuple) else key
+                with self.subTest(catalogo=catalog.__name__, texto=spanish):
+                    self.assertEqual(fields(translated), fields(spanish))
+            for (singular, plural), (translated_singular, translated_plural) in catalog.PLURALS.items():
+                with self.subTest(catalogo=catalog.__name__, texto=plural):
+                    self.assertEqual(fields(translated_singular), fields(singular))
+                    self.assertEqual(fields(translated_plural), fields(plural))
 
     def test_english_has_no_spanish_marks(self) -> None:
         texts = list(i18n_en.MESSAGES.values()) + [form for forms in i18n_en.PLURALS.values() for form in forms]
         self.assertEqual([text for text in texts if SPANISH_MARKS.search(text)], [])
+
+    def test_vocabulary_is_unambiguous(self) -> None:
+        """En cada contexto, dos términos no se traducen igual: :func:`.i18n.canonical` no puede dudar."""
+        for catalog in CATALOGS:
+            by_context: dict[str, list[str]] = {}
+            for key, translated in catalog.MESSAGES.items():
+                if isinstance(key, tuple):
+                    by_context.setdefault(key[0], []).append(translated)
+            for context, values in by_context.items():
+                with self.subTest(catalogo=catalog.__name__, contexto=context):
+                    self.assertEqual(sorted(value for value in set(values) if values.count(value) > 1), [])
+
+
+#: Chino: un carácter chino (los ideogramas; la puntuación de ancho completo va aparte).
+HAN = re.compile(r"[\u3400-\u9fff]")
+#: Puntuación china de ancho completo.
+FULL_WIDTH = "，。：；？！（）“”、"
+#: Textos chinos con letras latinas y sin ideogramas: teclas, siglas y un número en hexadecimal.
+CHINESE_WITHOUT_HAN = {"Ctrl+Shift+S", "Ctrl+Shift+F", "Del", "Alt+←", "Alt+→", "BOD", "0x{offset:X}（{offset:,}）"}
+
+
+def chinese_typography(text: str) -> list[str]:
+    """Las reglas de tipografía del glosario de la fase 13 que se pueden comprobar."""
+    problems = []
+    plain = re.sub(r"\{[^{}]*\}", "\x00", text).replace(" · ", "\x00")
+    if re.search(r"[\u3400-\u9fff][,;:?!.]|[,;:?!][\u3400-\u9fff]", plain):
+        problems.append("puntuación ASCII junto a un carácter chino")
+    if re.search(r"[\u3400-\u9fff][A-Za-z0-9]|[A-Za-z0-9][\u3400-\u9fff]", plain):
+        problems.append("falta el espacio entre un carácter chino y uno latino")
+    if re.search(rf"[ ][{FULL_WIDTH}]|[{FULL_WIDTH}][ ]", plain):
+        problems.append("espacio junto a la puntuación china")
+    if "«" in text or "»" in text:
+        problems.append("comillas «»")
+    return problems
+
+
+class ChineseCatalogTests(unittest.TestCase):
+    """El catálogo chino sigue el glosario y la tipografía aprobados el 2026-12-16 (criterio 3 de la fase 13)."""
+
+    def texts(self) -> list[str]:
+        return list(i18n_zh_hans.MESSAGES.values()) + [form for forms in i18n_zh_hans.PLURALS.values() for form in forms]
+
+    def test_no_spanish_marks(self) -> None:
+        self.assertEqual([text for text in self.texts() if SPANISH_MARKS.search(text)], [])
+
+    def test_every_text_is_chinese(self) -> None:
+        """Un texto con letras latinas fuera de los marcadores lleva también ideogramas: no se quedó sin traducir."""
+
+        def untranslated(text: str) -> bool:
+            literal = re.sub(r"\{[^{}]*\}", "", text)
+            return bool(re.search("[A-Za-z]", literal)) and not HAN.search(literal)
+
+        self.assertEqual([text for text in self.texts() if untranslated(text) and text not in CHINESE_WITHOUT_HAN], [])
+        self.assertEqual(sorted(CHINESE_WITHOUT_HAN - set(self.texts())), [])  # la lista no lleva restos
+
+    def test_typography(self) -> None:
+        found = [f"{problem}: {text!r}" for text in self.texts() for problem in chinese_typography(text)]
+        self.assertEqual(found, [])
+
+    def test_plurals_have_one_form(self) -> None:
+        self.assertEqual([key for key, (singular, plural) in i18n_zh_hans.PLURALS.items() if singular != plural], [])
+
+    def test_root_keeps_ascii_parentheses(self) -> None:
+        """Ctrl+G reconoce la raíz por «(» (``bod.parse_path_label``)."""
+        self.assertEqual(i18n_zh_hans.MESSAGES[("ruta", "(raíz)")], "(根)")
+
+    def test_glossary_terms(self) -> None:
+        """Una muestra del glosario aprobado: si se cambia un término, se cambia en todas partes."""
+        messages = i18n_zh_hans.MESSAGES
+        self.assertEqual(messages[("tipo", "objeto")], "对象")
+        self.assertEqual(messages[("tipo", "referencia")], "引用")
+        self.assertEqual(messages["Restaurar original…"], "恢复原始备份…")
+        self.assertEqual(messages["Duplicar elemento"], "创建元素副本")
+        self.assertEqual(messages["Copiar valor"], "复制值")
+        for key, text in messages.items():
+            spanish = key[1] if isinstance(key, tuple) else key
+            if "copia del original" in spanish.lower():
+                with self.subTest(texto=spanish):
+                    self.assertIn("原始备份", text)
 
 
 #: Módulos que solo usa la CLI (sigue en español) o que definen la traducción.
@@ -197,12 +285,13 @@ class ResidueTests(unittest.TestCase):
 
     def test_catalog_has_no_repeated_keys(self) -> None:
         """Una clave repetida en el mismo diccionario se pisaría sin avisar."""
-        tree = ast.parse((PACKAGE / "i18n_en.py").read_text(encoding="utf-8"))
         repeated = []
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Dict):
-                keys = [ast.literal_eval(key) for key in node.keys if key is not None]
-                repeated += [key for index, key in enumerate(keys) if key in keys[:index]]
+        for name in ("i18n_en.py", "i18n_zh_hans.py"):
+            tree = ast.parse((PACKAGE / name).read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Dict):
+                    keys = [ast.literal_eval(key) for key in node.keys if key is not None]
+                    repeated += [(name, key) for index, key in enumerate(keys) if key in keys[:index]]
         self.assertEqual(repeated, [])
 
 
@@ -222,9 +311,13 @@ class TemplateTests(unittest.TestCase):
         i18n.set_language(i18n.ENGLISH)
         self.assertEqual(i18n._("… y {count:,} más").format(count=1145518), "… and 1,145,518 more")
         self.assertEqual(i18n._("Guardar"), "Save")
+        i18n.set_language(i18n.CHINESE)
+        self.assertEqual(i18n._("… y {count:,} más").format(count=1145518), "… 还有 1,145,518 项")
+        self.assertEqual(i18n._("Guardar"), "保存")
 
     def test_plurals(self) -> None:
-        for code, one, many in ((i18n.SPANISH, "1 elemento", "1 200 elementos"), (i18n.ENGLISH, "1 item", "1,200 items")):
+        for code, one, many in ((i18n.SPANISH, "1 elemento", "1 200 elementos"), (i18n.ENGLISH, "1 item", "1,200 items"),
+                                (i18n.CHINESE, "1 个元素", "1,200 个元素")):
             i18n.set_language(code)
             with self.subTest(idioma=code):
                 self.assertEqual(vocabulary.value_text(bod.BodList(0, [bod.Int32.of(1)])), one)
@@ -241,12 +334,25 @@ class TemplateTests(unittest.TestCase):
         self.assertEqual(i18n.shown("texto normal"), "texto normal")
 
     def test_variants_and_inverse(self) -> None:
-        self.assertEqual(i18n.variants("Funciones", "ruta"), ("Funciones", "Functions"))
+        self.assertEqual(i18n.variants("Funciones", "ruta"), ("Funciones", "Functions", "函数"))
         i18n.set_language(i18n.ENGLISH)
         self.assertEqual(i18n.canonical("string", "tipo"), "cadena")
         self.assertEqual(vocabulary.canonical_type("(any)"), "(cualquiera)")
         self.assertEqual(vocabulary.shown_type("cadena"), "string")
         self.assertEqual(vocabulary.shown_type("op_3A"), "op_3A")
+        i18n.set_language(i18n.CHINESE)
+        self.assertEqual(i18n.canonical("字符串", "tipo"), "cadena")
+        self.assertEqual(vocabulary.canonical_type("（任意）"), "(cualquiera)")
+        self.assertEqual(vocabulary.shown_type("cadena"), "字符串")
+
+    def test_join(self) -> None:
+        """Las enumeraciones llevan el separador del idioma: «、» en chino (fase 13)."""
+        for code, expected in ((i18n.SPANISH, "a, b"), (i18n.ENGLISH, "a, b"), (i18n.CHINESE, "a、b")):
+            i18n.set_language(code)
+            with self.subTest(idioma=code):
+                self.assertEqual(i18n.join(["a", "b"]), expected)
+        i18n.reset()
+        self.assertEqual(i18n.join(iter(["x", "y", "z"])), "x, y, z")  # la CLI
 
 
 class InitialLanguageTests(unittest.TestCase):
@@ -262,6 +368,11 @@ class InitialLanguageTests(unittest.TestCase):
             self.assertEqual(i18n.initial_language("es"), i18n.ENGLISH)
         with mock.patch.dict(os.environ, {i18n.LANGUAGE_ENV: "es"}):
             self.assertEqual(i18n.initial_language(None), i18n.SPANISH)
+        with mock.patch.dict(os.environ, {i18n.LANGUAGE_ENV: ""}):
+            self.assertEqual(i18n.initial_language("zh-hans"), i18n.CHINESE)
+            self.assertEqual(i18n.initial_language("zh"), i18n.ENGLISH)  # solo el código completo
+        with mock.patch.dict(os.environ, {i18n.LANGUAGE_ENV: " ZH-Hans "}):
+            self.assertEqual(i18n.initial_language("es"), i18n.CHINESE)  # sin distinguir mayúsculas
 
     def test_default_does_not_follow_the_system_language(self) -> None:
         """Decisión del usuario (2026-11-20): sin nada elegido, inglés aunque Windows esté en español."""
@@ -279,6 +390,8 @@ class SettingsPersistenceTests(TempDirMixin, unittest.TestCase):
         settings.save_settings({"language": "en", "otra": 1}, path)
         self.assertEqual(json.loads(path.read_text(encoding="utf-8")), {"language": "en"})
         self.assertEqual(settings.load_settings(path), {"language": "en"})
+        settings.save_settings({"language": i18n.CHINESE}, path)
+        self.assertEqual(settings.load_settings(path), {"language": "zh-hans"})
 
 
 class VocabularyTests(unittest.TestCase):
@@ -311,9 +424,9 @@ class VocabularyTests(unittest.TestCase):
         self.assertEqual(i18n.text(canonical), vocabulary.path_label(tree, path))
         self.assertEqual(vocabulary.path_label(tree, ()), "(root)")
 
-    def test_round_trip_in_both_languages(self) -> None:
-        """Cada fila de los fixtures: la ruta que se ve, en los dos idiomas, lleva a la misma fila."""
-        for code in (i18n.SPANISH, i18n.ENGLISH):
+    def test_round_trip_in_every_language(self) -> None:
+        """Cada fila de los fixtures: la ruta que se ve, en cada idioma, lleva a la misma fila."""
+        for code in i18n.LANGUAGES:
             i18n.set_language(code)
             for info in self.document.objects:
                 tree = self.document.bod(info.position)
@@ -337,6 +450,34 @@ class VocabularyTests(unittest.TestCase):
         # Sin el vocabulario de la interfaz, solo vale la etiqueta canónica.
         self.assertFalse(bod.find_path(tree, bod.parse_path_label("Functions")).complete)
 
+    def test_chinese_terms_and_messages(self) -> None:
+        tree = self.script_tree()
+        functions = next(index for index, field in enumerate(tree.root.fields) if field.name.text == "Funciones")
+        path = (functions, 0, 0)
+        canonical = vocabulary.path_text(tree, path)
+        i18n.set_language(i18n.CHINESE)
+        self.assertEqual(vocabulary.path_label(tree, path), canonical.replace("Funciones", "函数").replace("Parámetros", "参数"))
+        self.assertEqual(vocabulary.path_label(tree, ()), "(根)")
+        for code in i18n.LANGUAGES:  # Ctrl+G acepta los tres vocabularios en cualquier idioma
+            i18n.set_language(code)
+            for text in ("函数", "Functions", "Funciones", "FUNCIONES"):
+                with self.subTest(idioma=code, texto=text):
+                    match = bod.find_path(tree, bod.parse_path_label(text), vocabulary.NAMES)
+                    self.assertTrue(match.complete, match.message)
+        i18n.set_language(i18n.CHINESE)
+        match = bod.find_path(tree, bod.parse_path_label("函"), vocabulary.NAMES)
+        self.assertTrue(match.message.startswith("“函”不是 根节点 的字段"), match.message)
+        self.assertEqual(bod.find_path(tree, bod.parse_path_label("(根)"), vocabulary.NAMES).path, ())
+
+    def test_aliases_do_not_collide(self) -> None:
+        """Ninguna forma de un término, en ningún idioma, nombra a dos términos canónicos distintos."""
+        for candidates in (bod.PAIR_LABELS, script.ROOT_FIELDS, (script.PARAMETERS,), (bod.ROOT_LABEL,)):
+            seen: dict[str, str] = {}
+            for canonical in candidates:
+                for variant in i18n.variants(canonical, vocabulary.PATH):
+                    with self.subTest(termino=canonical, forma=variant):
+                        self.assertEqual(seen.setdefault(bod.fold(variant), canonical), canonical)
+
     def test_pairs(self) -> None:
         pairs = bod.BodList(bod.MODE_PAIRS, [bod.Pair(bod.Int32.of(1), bod.Int32.of(2))])
         root = bod.BodObject(None, bod.ClassRef(bod.CLASS_NATIVE, None, bod.Name(0, "Test")),
@@ -349,6 +490,12 @@ class VocabularyTests(unittest.TestCase):
             with self.subTest(texto=text):
                 self.assertEqual(bod.find_path(tree, bod.parse_path_label(text), vocabulary.NAMES).path, (0, 0, 1))
         self.assertEqual(bod.find_path(tree, bod.parse_path_label("(root)"), vocabulary.NAMES).path, ())
+        i18n.set_language(i18n.CHINESE)
+        self.assertEqual(vocabulary.path_label(tree, (0, 0, 1)), "Table[0].值")
+        for text in ("Table[0].值", "Table[0].value", "Table[0].valor"):
+            with self.subTest(texto=text):
+                self.assertEqual(bod.find_path(tree, bod.parse_path_label(text), vocabulary.NAMES).path, (0, 0, 1))
+        self.assertEqual(bod.find_path(tree, bod.parse_path_label("Table[0].键"), vocabulary.NAMES).path, (0, 0, 0))
 
     def test_types_and_kinds(self) -> None:
         i18n.set_language(i18n.ENGLISH)
@@ -357,6 +504,11 @@ class VocabularyTests(unittest.TestCase):
         self.assertEqual(vocabulary.kind_label(1), "Instance")
         self.assertEqual(vocabulary.kind_label(8), "Desc")
         self.assertEqual(vocabulary.kind_label(12), "Type 12")
+        i18n.set_language(i18n.CHINESE)
+        self.assertEqual(vocabulary.type_text(bod.RawString("x")), "字符串")
+        self.assertEqual(vocabulary.kind_label(1), "实例")
+        self.assertEqual(vocabulary.kind_label(12), "类型 12")
+        i18n.set_language(i18n.ENGLISH)
         # El vocabulario canónico no cambia con el idioma.
         self.assertEqual(bod.type_text(bod.RawString("x")), "cadena")
         self.assertEqual(bod.Note(i18n.Deferred("sin código"), "función").text, "sin código")
@@ -370,6 +522,8 @@ class VocabularyTests(unittest.TestCase):
         self.assertTrue(spanish.startswith("Editar death/death_desc · "))
         i18n.set_language(i18n.ENGLISH)
         self.assertEqual(document.undo_description, "Edit" + spanish.removeprefix("Editar"))
+        i18n.set_language(i18n.CHINESE)
+        self.assertEqual(document.undo_description, "编辑" + spanish.removeprefix("Editar"))
 
 
 def find(document: Document, position: int, label: str) -> tuple:
@@ -404,41 +558,46 @@ class LanguageIndependenceChecks(TempDirMixin):
     def export_positions(self, document: Document) -> list[int] | None:
         return None
 
-    def test_patch_is_the_same_in_both_languages_and_applies_in_the_other(self) -> None:
+    def test_patch_is_the_same_in_every_language_and_applies_in_the_others(self) -> None:
         from d2scriptviewer import patches
 
         created = {}
-        for code in (i18n.SPANISH, i18n.ENGLISH):
+        for code in i18n.LANGUAGES:
             i18n.set_language(code)
             document = self.edited()
             created[code] = (patches.create_patch(self.data, document), document.current_data())
-        spanish, english = created[i18n.SPANISH][0], created[i18n.ENGLISH][0]
-        english["creado"] = spanish["creado"]
-        self.assertEqual(patches.dumps(english), patches.dumps(spanish))
-        for made_in, applied_in in ((i18n.SPANISH, i18n.ENGLISH), (i18n.ENGLISH, i18n.SPANISH)):
-            with self.subTest(creado=made_in, aplicado=applied_in):
-                i18n.set_language(applied_in)
-                fresh = Document.from_bytes(self.data)
-                patches.apply_patch(fresh, json.loads(patches.dumps(created[made_in][0])))
-                self.assertEqual(fresh.current_data(), created[made_in][1])
+        spanish = created[i18n.SPANISH][0]
+        for code in (i18n.ENGLISH, i18n.CHINESE):
+            with self.subTest(idioma=code):
+                other = created[code][0]
+                other["creado"] = spanish["creado"]
+                self.assertEqual(patches.dumps(other), patches.dumps(spanish))
+        for made_in in i18n.LANGUAGES:
+            for applied_in in set(i18n.LANGUAGES) - {made_in}:
+                with self.subTest(creado=made_in, aplicado=applied_in):
+                    i18n.set_language(applied_in)
+                    fresh = Document.from_bytes(self.data)
+                    patches.apply_patch(fresh, json.loads(patches.dumps(created[made_in][0])))
+                    self.assertEqual(fresh.current_data(), created[made_in][1])
 
     def test_saving_gives_the_same_file(self) -> None:
         from d2scriptviewer import saving
 
         saved = {}
-        for code in (i18n.SPANISH, i18n.ENGLISH):
+        for code in i18n.LANGUAGES:
             i18n.set_language(code)
             document = self.edited()
             target = self.make_temp_dir() / "scripts.obsp"
             result = saving.execute_save(saving.prepare_save(document), target, rotating_backups=False)
             saved[code] = (target.read_bytes(), result.sha256)
         self.assertEqual(saved[i18n.SPANISH], saved[i18n.ENGLISH])
+        self.assertEqual(saved[i18n.SPANISH], saved[i18n.CHINESE])
 
     def test_export_is_the_same(self) -> None:
         from d2scriptviewer import export
 
         exported = {}
-        for code in (i18n.SPANISH, i18n.ENGLISH):
+        for code in i18n.LANGUAGES:
             i18n.set_language(code)
             document = self.edited()
             folder = self.make_temp_dir() / "export"
@@ -446,6 +605,7 @@ class LanguageIndependenceChecks(TempDirMixin):
             exported[code] = tree_bytes(folder)
         self.assertGreater(len(exported[i18n.SPANISH]), 2)
         self.assertEqual(exported[i18n.SPANISH], exported[i18n.ENGLISH])
+        self.assertEqual(exported[i18n.SPANISH], exported[i18n.CHINESE])
 
 
 class FixtureLanguageIndependenceTests(LanguageIndependenceChecks, unittest.TestCase):
@@ -491,9 +651,14 @@ class RealLanguageIndependenceTests(LanguageIndependenceChecks, unittest.TestCas
         return sorted({*range(0, len(document.objects), 10), *tables, *document.modified_positions})
 
 
-@requires_real_file
-class RealEnglishPathTests(unittest.TestCase):
-    """Ctrl+G con las etiquetas inglesas en todas las filas del archivo real (criterio 9)."""
+class RealPathChecks:
+    """Ctrl+G con las etiquetas de un idioma en todas las filas del archivo real (criterio 9 de la fase 12, 10 de la 13)."""
+
+    language: str
+    #: El aviso de los dos campos «StageThreeHealthPct» de ``wailing_host``, en el idioma.
+    note: str
+    #: Rutas de la guía del modder, en el idioma, con el valor al que llevan.
+    guide: tuple[tuple[str, str], ...]
 
     def tearDown(self) -> None:
         i18n.reset()
@@ -501,7 +666,7 @@ class RealEnglishPathTests(unittest.TestCase):
     def test_round_trip_in_every_row(self) -> None:
         import time
 
-        i18n.set_language(i18n.ENGLISH)
+        i18n.set_language(self.language)
         document = Document.from_bytes(real_bytes())
         started = time.perf_counter()
         rows = 0
@@ -518,28 +683,46 @@ class RealEnglishPathTests(unittest.TestCase):
                 if location.position != info.position or match != bod.PathMatch(path, None, ""):
                     misses.append((info.path, path, match.path, match.message))
         elapsed = time.perf_counter() - started
+        print(f"\n{type(self).__name__}: {elapsed:.1f} s para {rows:,} filas", file=sys.stderr)
         self.assertEqual(rows, 1_145_518)
-        note = "There are 2 “StageThreeHealthPct” fields in Members: the first one was chosen"
         self.assertEqual(misses, [
-            ("wailing_host/wailing_host", (6, 6), (6, 6), note),
-            ("wailing_host/wailing_host", (6, 7), (6, 6), note),
+            ("wailing_host/wailing_host", (6, 6), (6, 6), self.note),
+            ("wailing_host/wailing_host", (6, 7), (6, 6), self.note),
         ])
         self.assertLess(elapsed, 180, f"{elapsed:.1f} s para {rows:,} filas")
 
-    def test_paths_from_the_modder_guide_in_english(self) -> None:
-        i18n.set_language(i18n.ENGLISH)
+    def test_paths_from_the_modder_guide(self) -> None:
+        i18n.set_language(self.language)
         document = Document.from_bytes(real_bytes())
-        for text, value in (
-            ("ui_core/pausemenu · Functions.onInit.0x004E", "true"),
-            ("ui_core/pausemenu · Funciones.onInit.0x004E", "true"),
-            ("death/playercommon_movestates · MoveStates[44].JumpImpulse", "350"),
-        ):
+        for text, value in self.guide:
             with self.subTest(ruta=text):
                 location = document.parse_location(text)
                 tree = document.bod(location.position)
                 match = bod.find_path(tree, list(location.steps), vocabulary.NAMES)
                 self.assertTrue(match.complete, match.message)
                 self.assertEqual(vocabulary.value_text(bod.resolve(tree, match.path)), value)
+
+
+@requires_real_file
+class RealEnglishPathTests(RealPathChecks, unittest.TestCase):
+    language = i18n.ENGLISH
+    note = "There are 2 “StageThreeHealthPct” fields in Members: the first one was chosen"
+    guide = (
+        ("ui_core/pausemenu · Functions.onInit.0x004E", "true"),
+        ("ui_core/pausemenu · Funciones.onInit.0x004E", "true"),
+        ("death/playercommon_movestates · MoveStates[44].JumpImpulse", "350"),
+    )
+
+
+@requires_real_file
+class RealChinesePathTests(RealPathChecks, unittest.TestCase):
+    language = i18n.CHINESE
+    note = "成员 中有 2 个“StageThreeHealthPct”字段：已选择第一个"
+    guide = (
+        ("ui_core/pausemenu · 函数.onInit.0x004E", "true"),
+        ("ui_core/pausemenu · Functions.onInit.0x004E", "true"),
+        ("death/playercommon_movestates · MoveStates[44].JumpImpulse", "350"),
+    )
 
 
 if __name__ == "__main__":

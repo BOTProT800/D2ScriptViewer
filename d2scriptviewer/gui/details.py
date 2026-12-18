@@ -36,7 +36,7 @@ class DetailsPanel(ttk.Frame):
         self.notebook.pack(fill="both", expand=True)
 
         info_frame, self.info_text = theme.scrolled(self.notebook, lambda parent: theme.text_widget(parent, height=12))
-        self.info_text.configure(wrap="word", font=("Segoe UI", 10))
+        self.info_text.configure(wrap="word", font=theme.font(10))
         self.notebook.add(info_frame, text=_("Detalles"))
 
         hex_tab = ttk.Frame(self.notebook, style="Panel.TFrame")

@@ -29,7 +29,7 @@ from typing import Callable, Iterator, NamedTuple, Union
 
 from ..binary import F32, I32, TEXT_ENCODING, U16, U32
 from ..errors import FormatError, PathError
-from ..i18n import N_, _, ngettext, variants
+from ..i18n import N_, _, join, ngettext, variants
 from ..wording import count
 
 MAGIC = b"BOD\xfd"
@@ -884,7 +884,7 @@ def _quoted(names: list[str]) -> str:
     quoted = [_("«{name}»").format(name=name) for name in names]
     if len(quoted) == 1:
         return quoted[0]
-    return _("{names} o {last}").format(names=", ".join(quoted[:-1]), last=quoted[-1])
+    return _("{names} o {last}").format(names=join(quoted[:-1]), last=quoted[-1])
 
 
 def _close_matches(name: str, candidates: list[str]) -> list[str]:
@@ -934,7 +934,7 @@ def _find_field(
     if not found:
         similar = _close_matches(name, shown)
         if similar:
-            labels_text = ", ".join(_("«{name}»").format(name=label) for label in similar)
+            labels_text = join(_("«{name}»").format(name=label) for label in similar)
             return None, _("«{name}» no es un campo de {where}. Parecidos: {similar}").format(
                 name=name, where=where(), similar=labels_text)
         return None, _("«{name}» no es un campo de {where}").format(name=name, where=where())

@@ -25,7 +25,7 @@ from . import diffing, edits, vocabulary
 from .document import Document
 from .formats import bod
 from .formats.obsp import identity_text
-from .i18n import _
+from .i18n import _, join
 
 ID_FIELD = re.compile(r"ID|.*ID|.*Id")
 
@@ -94,7 +94,7 @@ def validate(document: Document) -> ValidationReport:
                 keys = Counter(bod.fingerprint(pair.key) for pair in node.items)
                 repeated = [pair.key for pair in node.items if keys[bod.fingerprint(pair.key)] > 1]
                 if repeated:
-                    shown = ", ".join(sorted({bod.value_text(key) for key in repeated}))
+                    shown = join(sorted({bod.value_text(key) for key in repeated}))
                     report.errors.append(
                         _("{location}: claves repetidas ({keys}). Cambia la clave de la entrada duplicada antes de "
                           "guardar.").format(location=f"{owner} · {vocabulary.path_label(tree, path)}", keys=shown)
@@ -112,7 +112,7 @@ def validate(document: Document) -> ValidationReport:
                 for name, values in now.items():
                     new = values - before.get(name, set())
                     if new:
-                        shown = ", ".join(sorted(_show(value) for value in new))
+                        shown = join(sorted(_show(value) for value in new))
                         report.warnings.append(
                             _("{location}: el campo {name} se repite ({values}) y antes no se repetía").format(
                                 location=f"{owner} · {vocabulary.path_label(tree, path)}", name=name, values=shown)

@@ -7,6 +7,30 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Added
+
+- Interfaz en chino simplificado (fase 13), **en beta**: es una traducción asistida por IA (Claude)
+  con un glosario fijo, que aún no ha revisado ningún hablante nativo. Se agradecen correcciones.
+  El menú pasa a «Idioma / Language / 语言», con la entrada «简体中文» detrás de «English» y
+  «Español», y `D2SV_LANG=zh-hans` la elige para una sesión. El cambio se aplica al momento, como
+  entre inglés y español.
+- En chino, todo sale traducido: los menús y mensajes, la columna Tipo, las categorías y las filas
+  fijas de los scripts y de los pares (`函数.onInit.0x004E`, `[3].值`, la raíz `(根)`). Ctrl+G
+  acepta los tres vocabularios en los tres idiomas. Los parches, el archivo guardado y la
+  exportación son los mismos en los tres idiomas, y un parche creado en uno se aplica en los
+  otros.
+- En chino, la interfaz usa la fuente Microsoft YaHei UI, que trae Windows; si no está, sigue con
+  Segoe UI y Tk dibuja los caracteres chinos con otra fuente. El volcado hexadecimal no cambia.
+- `README.zh-CN.md`, un README corto en chino, enlazado desde los demás. La guía del modder no
+  tiene versión china.
+
+### Changed
+
+- Las enumeraciones de la interfaz usan el separador del idioma («、» en chino) y el detalle del
+  resumen de un parche se traduce. La línea de órdenes no cambia.
+- La autoprueba del ejecutable comprueba también el catálogo chino, construye la ventana en los
+  tres idiomas y dice qué fuente china encontró.
+
 ## [1.2.0] - 2026-11-20
 
 ### Added

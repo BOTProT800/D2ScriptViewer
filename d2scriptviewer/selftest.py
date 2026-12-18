@@ -21,9 +21,9 @@ from . import __version__
 MODULES = (
     "d2scriptviewer.binary", "d2scriptviewer.cli", "d2scriptviewer.diffing", "d2scriptviewer.document",
     "d2scriptviewer.edits", "d2scriptviewer.errors", "d2scriptviewer.export", "d2scriptviewer.i18n",
-    "d2scriptviewer.i18n_en", "d2scriptviewer.patches", "d2scriptviewer.references", "d2scriptviewer.saving",
-    "d2scriptviewer.search", "d2scriptviewer.settings", "d2scriptviewer.validation", "d2scriptviewer.verification",
-    "d2scriptviewer.vocabulary", "d2scriptviewer.wording",
+    "d2scriptviewer.i18n_en", "d2scriptviewer.i18n_zh_hans", "d2scriptviewer.patches", "d2scriptviewer.references",
+    "d2scriptviewer.saving", "d2scriptviewer.search", "d2scriptviewer.settings", "d2scriptviewer.validation",
+    "d2scriptviewer.verification", "d2scriptviewer.vocabulary", "d2scriptviewer.wording",
     "d2scriptviewer.formats.bod", "d2scriptviewer.formats.bytecode", "d2scriptviewer.formats.hashes",
     "d2scriptviewer.formats.obsp", "d2scriptviewer.formats.script",
     "d2scriptviewer.gui.app", "d2scriptviewer.gui.details", "d2scriptviewer.gui.editors",
@@ -119,36 +119,41 @@ def run_self_test(gui: bool = True) -> tuple[bool, list[str]]:
     def languages() -> str:
         import string
 
-        from . import i18n, i18n_en
+        from . import i18n, i18n_en, i18n_zh_hans
 
         def fields(text: str) -> list[tuple[str, str, str | None]]:
             return sorted((name, spec or "", conversion) for _text, name, spec, conversion
                           in string.Formatter().parse(text) if name is not None)
 
-        wrong = [key for key, value in i18n_en.MESSAGES.items()
-                 if fields(value) != fields(key[1] if isinstance(key, tuple) else key)]
-        wrong += [key for key, forms in i18n_en.PLURALS.items()
-                  if [fields(form) for form in forms] != [fields(form) for form in key]]
-        if wrong:
-            raise AssertionError(f"marcadores distintos en {wrong[:3]}")
+        for catalog in (i18n_en, i18n_zh_hans):
+            wrong = [key for key, value in catalog.MESSAGES.items()
+                     if fields(value) != fields(key[1] if isinstance(key, tuple) else key)]
+            wrong += [key for key, forms in catalog.PLURALS.items()
+                      if [fields(form) for form in forms] != [fields(form) for form in key]]
+            if wrong:
+                raise AssertionError(f"{catalog.__name__}: marcadores distintos en {wrong[:3]}")
+        shown = {}
         try:
-            i18n.set_language(i18n.ENGLISH)
-            english = i18n._("… y {count:,} más").format(count=7862)
-            i18n.set_language(i18n.SPANISH)
-            spanish = i18n._("… y {count:,} más").format(count=7862)
+            for code in (i18n.ENGLISH, i18n.SPANISH, i18n.CHINESE):
+                i18n.set_language(code)
+                shown[code] = i18n._("… y {count:,} más").format(count=7862)
         finally:
             i18n.reset()
-        if (english, spanish) != ("… and 7,862 more", "… y 7 862 más"):
-            raise AssertionError(f"plantillas: {english!r}, {spanish!r}")
-        return f"catálogo inglés con {len(i18n_en.MESSAGES)} textos y {len(i18n_en.PLURALS)} plurales"
+        expected = {i18n.ENGLISH: "… and 7,862 more", i18n.SPANISH: "… y 7 862 más", i18n.CHINESE: "… 还有 7,862 项"}
+        if shown != expected:
+            raise AssertionError(f"plantillas: {shown}")
+        return (f"catálogo inglés con {len(i18n_en.MESSAGES)} textos y {len(i18n_en.PLURALS)} plurales, "
+                f"chino con {len(i18n_zh_hans.MESSAGES)} y {len(i18n_zh_hans.PLURALS)}")
 
     def window() -> str:
         from . import i18n
+        from .gui import theme
         from .gui.app import ViewerApp
 
-        # La ventana entera en los dos idiomas, oculta antes de dibujarse: sin abrir archivos ni guardar preferencias.
+        # La ventana entera en cada idioma, oculta antes de dibujarse: sin abrir archivos ni guardar preferencias.
         menus = []
-        for code in (i18n.SPANISH, i18n.ENGLISH):
+        chinese_font = ""
+        for code in (i18n.SPANISH, i18n.ENGLISH, i18n.CHINESE):
             app = ViewerApp(auto_open=False, persist_settings=False, language=code)
             try:
                 app.withdraw()
@@ -156,11 +161,13 @@ def run_self_test(gui: bool = True) -> tuple[bool, list[str]]:
                 patchlevel = app.tk.call("info", "patchlevel")
                 menus.append(next(app.menubar.entrycget(index, "label") for index in range(app.menubar.index("end") + 1)
                                   if app.menubar.type(index) == "cascade"))
+                if code == i18n.CHINESE:
+                    chinese_font = theme.ui_family()
             finally:
                 app.destroy()
-        if menus != ["Archivo", "File"]:
+        if menus != ["Archivo", "File", "文件"]:
             raise AssertionError(f"menús: {menus}")
-        return f"ventana principal en español e inglés con Tcl/Tk {patchlevel}"
+        return f"ventana principal en español, inglés y chino (fuente {chinese_font}) con Tcl/Tk {patchlevel}"
 
     check("Módulos", imports)
     check("Función de hash", hashing)

@@ -115,7 +115,7 @@ class PropertyView(ttk.Frame):
         ttk.Label(header, text=_("PROPIEDADES"), style="Section.TLabel").pack(side="left")
         self.toolbar = ttk.Frame(header, style="Panel.TFrame")
         self.toolbar.pack(side="right")
-        ttk.Label(self, textvariable=self.title_var, style="Panel.TLabel", font=("Segoe UI Semibold", 11)).pack(
+        ttk.Label(self, textvariable=self.title_var, style="Panel.TLabel", font=theme.font(11, bold=True)).pack(
             fill="x", pady=(0, 6)
         )
         self.hint_label = ttk.Label(self, textvariable=self.hint_var, style="PanelMuted.TLabel", wraplength=600, justify="left")

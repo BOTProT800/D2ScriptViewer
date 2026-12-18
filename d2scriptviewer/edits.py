@@ -36,7 +36,7 @@ from .formats import bod
 from .formats.bod import Name
 from .formats.hashes import HashDictionary, name_hash
 from .formats.obsp import identity_text
-from .i18n import _, ngettext
+from .i18n import _, join, ngettext
 
 EDITABLE_TYPES = (bod.Int32, bod.Float32, bod.Bool, bod.RawString, bod.HashedString, bod.ExternalRef)
 INT32_MIN = -(2 ** 31)
@@ -203,7 +203,7 @@ def new_name_warning(name: Name, dictionary: HashDictionary | None) -> str | Non
     ).format(text=name.text, hash=name.hash)
     variants = dictionary.case_variants(name.text)
     if variants:
-        shown = ", ".join(_("«{name}»").format(name=value) for value in variants[:3])
+        shown = join(_("«{name}»").format(name=value) for value in variants[:3])
         message += " " + _("Ojo: en el archivo está {names}, que solo difiere en mayúsculas, y el hash las distingue.").format(
             names=shown)
     return message

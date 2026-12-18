@@ -157,7 +157,7 @@ def path_label(document: bod.BodDocument, path: bod.Path) -> str:
 
 
 class ShownNames(bod.PathNames):
-    """Ctrl+G con el vocabulario de la interfaz: los mensajes en su idioma, y los dos idiomas valen."""
+    """Ctrl+G con el vocabulario de la interfaz: los mensajes en su idioma, y todos los idiomas valen."""
 
     def describe(self, document: bod.BodDocument, path: bod.Path) -> str:
         return path_label(document, path) if path else _("la raíz")

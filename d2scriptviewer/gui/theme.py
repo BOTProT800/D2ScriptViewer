@@ -6,7 +6,10 @@
 from __future__ import annotations
 
 import tkinter as tk
+from tkinter import font as tkfont
 from tkinter import ttk
+
+from .. import i18n
 
 BACKGROUND = "#111317"
 PANEL = "#1a1e24"
@@ -34,28 +37,89 @@ VALUE_COLORS = {
 
 MONO_FONT = ("Cascadia Mono", 9)
 
+#: Familias de la interfaz: (normal, seminegrita). Segoe UI no tiene caracteres chinos; Tk los
+#: dibuja con otra fuente, pero en una línea más baja (17 px frente a 19 a 10 pt). En chino se
+#: usa la fuente de la interfaz de Windows en chino, con su negrita (fase 13).
+LATIN_FAMILIES = ("Segoe UI", "Segoe UI Semibold")
+CHINESE_FAMILY = "Microsoft YaHei UI"
+#: Las fuentes con nombre de Tk que usan las filas de los árboles y los campos sin estilo propio.
+NAMED_FONTS = ("TkDefaultFont", "TkTextFont", "TkHeadingFont")
+
+_families = LATIN_FAMILIES
+#: Los tamaños pedidos a :func:`font`, (puntos, negrita): sus fuentes se retienen (:func:`_hold_fonts`).
+_sizes: set[tuple[int, bool]] = set()
+
+
+def ui_family() -> str:
+    """La familia de la interfaz en uso (la que eligió el último :func:`configure_styles`)."""
+    return _families[0]
+
+
+def font(size: int, bold: bool = False) -> tuple:
+    """La fuente de la interfaz en el idioma activo, para ``font=`` de un widget o un estilo."""
+    _sizes.add((size, bold))
+    normal, semibold = _families
+    if not bold:
+        return (normal, size)
+    return (semibold, size) if semibold != normal else (normal, size, "bold")
+
+
+def _choose_families(root: tk.Misc) -> tuple[str, str]:
+    if i18n.language() == i18n.CHINESE and CHINESE_FAMILY in tkfont.families(root):
+        return (CHINESE_FAMILY, CHINESE_FAMILY)
+    return LATIN_FAMILIES
+
+
+def _configure_named_fonts(root: tk.Misc) -> None:
+    """En chino, las fuentes con nombre pasan a la familia china; en los otros idiomas, vuelven a la suya."""
+    originals = getattr(root, "_d2sv_named_families", None)
+    if originals is None:
+        originals = {name: tkfont.nametofont(name, root).cget("family") for name in NAMED_FONTS}
+        root._d2sv_named_families = originals  # type: ignore[attr-defined]
+    for name, family in originals.items():
+        wanted = _families[0] if _families != LATIN_FAMILIES else family
+        tkfont.nametofont(name, root).configure(family=wanted)
+
+
+def _hold_fonts(root: tk.Misc) -> None:
+    """Retiene las fuentes de la interfaz del idioma activo mientras viva la ventana.
+
+    Tk libera una fuente cuando ningún widget la usa, y cambiar de idioma los destruye todos. Volver
+    a crear las de Microsoft YaHei UI llegaba a duplicar el cambio de idioma (de unos 110 a 250 ms,
+    medido el 2026-12-16); retenidas, cada familia se crea una sola vez.
+    """
+    held: dict[tuple, tkfont.Font] = root.__dict__.setdefault("_d2sv_fonts", {})
+    for size, bold in sorted(_sizes):
+        description = font(size, bold)
+        if description not in held:
+            held[description] = tkfont.Font(root, font=description)
+
 
 def configure_styles(root: tk.Misc) -> ttk.Style:
+    """Aplica el tema con las fuentes del idioma activo; se vuelve a llamar al cambiar de idioma."""
+    global _families
+    _families = _choose_families(root)
+    _configure_named_fonts(root)
     style = ttk.Style(root)
     style.theme_use("clam")
     style.configure(".", background=BACKGROUND, foreground=TEXT)
     style.configure("TFrame", background=BACKGROUND)
     style.configure("Panel.TFrame", background=PANEL)
-    style.configure("TLabel", background=BACKGROUND, foreground=TEXT, font=("Segoe UI", 10))
+    style.configure("TLabel", background=BACKGROUND, foreground=TEXT, font=font(10))
     style.configure("Panel.TLabel", background=PANEL, foreground=TEXT)
-    style.configure("Section.TLabel", background=PANEL, foreground=HEADING, font=("Segoe UI Semibold", 9))
+    style.configure("Section.TLabel", background=PANEL, foreground=HEADING, font=font(9, bold=True))
     style.configure("PanelMuted.TLabel", background=PANEL, foreground=MUTED)
-    style.configure("Title.TLabel", font=("Segoe UI Semibold", 18), foreground="#f2f4f8")
+    style.configure("Title.TLabel", font=font(18, bold=True), foreground="#f2f4f8")
     style.configure("Muted.TLabel", foreground=MUTED)
-    style.configure("Status.TLabel", background=PANEL, foreground=MUTED, font=("Segoe UI", 9))
-    style.configure("StatusOk.TLabel", background=PANEL, foreground=OK, font=("Segoe UI Semibold", 9))
-    style.configure("StatusWarn.TLabel", background=PANEL, foreground=MODIFIED, font=("Segoe UI Semibold", 9))
+    style.configure("Status.TLabel", background=PANEL, foreground=MUTED, font=font(9))
+    style.configure("StatusOk.TLabel", background=PANEL, foreground=OK, font=font(9, bold=True))
+    style.configure("StatusWarn.TLabel", background=PANEL, foreground=MODIFIED, font=font(9, bold=True))
     style.configure("HintOk.TLabel", background=PANEL, foreground=OK)
     style.configure("HintError.TLabel", background=PANEL, foreground=WARNING)
     style.configure("HintWarn.TLabel", background=PANEL, foreground=MODIFIED)
-    style.configure("Accent.TButton", font=("Segoe UI Semibold", 10), padding=(14, 6), background=ACCENT, foreground="white")
+    style.configure("Accent.TButton", font=font(10, bold=True), padding=(14, 6), background=ACCENT, foreground="white")
     style.map("Accent.TButton", background=[("active", "#9d72f8"), ("disabled", "#3d344f")])
-    style.configure("TButton", font=("Segoe UI", 10), padding=(10, 5), background="#292f38", foreground="#eef0f5")
+    style.configure("TButton", font=font(10), padding=(10, 5), background="#292f38", foreground="#eef0f5")
     style.map("TButton", background=[("active", "#343c48"), ("disabled", "#1f242b")], foreground=[("disabled", "#5b616b")])
     # Botones compactos de la barra de búsqueda del objeto (‹ ›).
     style.configure("Small.TButton", padding=(4, 1))
@@ -73,7 +137,7 @@ def configure_styles(root: tk.Misc) -> ttk.Style:
     style.map("Panel.TCheckbutton", background=[("active", PANEL)])
     style.configure("Treeview", background=TREE, fieldbackground=TREE, foreground="#dfe3ea", rowheight=24, borderwidth=0)
     style.map("Treeview", background=[("selected", SELECTED)], foreground=[("selected", "white")])
-    style.configure("Treeview.Heading", background="#242a33", foreground="#cdd2dc", font=("Segoe UI Semibold", 9), relief="flat")
+    style.configure("Treeview.Heading", background="#242a33", foreground="#cdd2dc", font=font(9, bold=True), relief="flat")
     style.map("Treeview.Heading", background=[("active", "#303744")])
     style.configure("TNotebook", background=PANEL, borderwidth=0)
     style.configure("TNotebook.Tab", background=PANEL, foreground=HEADING, padding=(12, 6))
@@ -89,6 +153,7 @@ def configure_styles(root: tk.Misc) -> ttk.Style:
     root.option_add("*Menu.foreground", TEXT)
     root.option_add("*Menu.activeBackground", SELECTED)
     root.option_add("*Menu.activeForeground", "white")
+    _hold_fonts(root)
     return style
 
 

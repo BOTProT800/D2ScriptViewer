@@ -45,13 +45,18 @@ con el idioma seleccionable) cerrada el 20 de noviembre de 2026: menú «Idioma 
 cambio en caliente, inglés por defecto, y `README.en.md` y `GUIA_MODDER.en.md`; sus decisiones, al
 principio del plan. Versión 1.2.0 (fase 12) publicada en GitHub el 20 de noviembre de 2026, con
 notas en inglés y temas en el repositorio; el push y la etiqueta los hizo Claude a petición del
-usuario. Las decisiones de la sección 12 del plan están confirmadas: Python ≥ 3.10
+usuario. Fase 13 (chino simplificado, en beta) cerrada el 16 de diciembre de 2026: tercer idioma
+`zh-hans`, traducido por Claude con un glosario que aprobó el usuario (que también dio por buena la
+vista de la interfaz), fuente Microsoft YaHei UI y `README.zh-CN.md`; sin publicar. Las decisiones
+de la sección 12 del plan están confirmadas: Python ≥ 3.10
 con tkinter/ttk, copia llamada `scripts.original.obsp` junto al archivo, copias rotativas (las
 últimas 5, en `.d2sv_backups\`) y licencia MIT a nombre de BOTProT800.
 
-El usuario escribe en español. La interfaz se usa en español o en inglés (fase 12): cada texto se
-escribe en español dentro de `_()`, `ngettext()` o `N_()` y su traducción va en `i18n_en.py` (lo
-exige `tests/test_i18n.py`). Los comentarios y la documentación interna van en español; los
+El usuario escribe en español. La interfaz se usa en inglés, en español o en chino simplificado
+(fases 12 y 13): cada texto se escribe en español dentro de `_()`, `ngettext()` o `N_()` y su
+traducción va en `i18n_en.py` y en `i18n_zh_hans.py` (lo exige `tests/test_i18n.py`). El chino
+sigue el glosario y la tipografía del principio de su catálogo; un término se cambia en todas sus
+apariciones. Una enumeración que llega a la interfaz se une con `i18n.join`, no con `", ".join`. Los comentarios y la documentación interna van en español; los
 identificadores, en inglés (estilo de Darkstractor). La CLI y el informe de la autoprueba siguen
 solo en español.
 
@@ -136,8 +141,9 @@ La GUI abre, por orden, el último archivo usado, `D2SV_OBSP` o el del juego.
   identidad, SHA), etiqueta, valor anterior y huellas, y aplica todo como un paso de deshacer
   con `Document.run_operations` (si algo falla, no queda nada aplicado).
 - `diffing.align`: alineamiento de listas por huellas, compartido por el comparador y los parches.
-- `i18n.py` (fase 12): `_()`, `ngettext()`, `pgettext()`, `N_()` (marca un texto de una tabla) y
-  `term()` (la única búsqueda con un texto variable, para lo declarado con `N_`). `_()` devuelve una
+- `i18n.py` (fases 12 y 13): `_()`, `ngettext()`, `pgettext()`, `N_()` (marca un texto de una
+  tabla), `term()` (la única búsqueda con un texto variable, para lo declarado con `N_`) y `join()`
+  (une una enumeración con el separador del idioma: «、» en chino). `_()` devuelve una
   plantilla cuyo `format` pone el separador de miles del idioma en `{n:,}` (espacio duro en el
   español de la interfaz). `Deferred` es un `str` con el texto español de siempre que `shown()`
   vuelve a componer en el idioma activo. `set_language`, `reset` (el estado de la CLI) e
@@ -145,6 +151,10 @@ La GUI abre, por orden, el último archivo usado, `D2SV_OBSP` o el del juego.
   idioma de Windows, por decisión del usuario del 20 de noviembre de 2026).
 - `i18n_en.py`: el catálogo inglés, `MESSAGES` (texto o `(contexto, texto)`) y `PLURALS`, en
   secciones por módulo unidas con `_merge`, que rechaza dos traducciones de una clave.
+  `i18n_zh_hans.py` (fase 13), el chino, tiene la misma forma y las mismas secciones. El chino no
+  tiene plural: las dos formas son iguales, con clasificador (`{count:,} 个元素`). Su tipografía
+  (puntuación de ancho completo, comillas “…”, un espacio entre ideogramas y letras latinas, la raíz
+  `(根)` con paréntesis ASCII) la comprueba `ChineseCatalogTests`.
 - `vocabulary.py` (fase 12): **el núcleo nombra en español canónico** (etiquetas de ruta, tipos,
   mnemónicos, filas de los scripts), porque eso entra en parches, exportaciones y huellas; la
   interfaz lo traduce al mostrarlo. Columnas del panel (`row_label`, `type_text`, `value_text`),
@@ -168,7 +178,10 @@ La GUI abre, por orden, el último archivo usado, `D2SV_OBSP` o el del juego.
   `set_edited` sin mover la selección y navega con `reveal`; la barra «Ir a» y la pista retenida,
   `set_hint(..., hold=True)`, que la selección encolada de un salto no pisa),
   `editors.py` (editor en la celda, selector de referencias y `FillNullDialog`), `pending_view.py`, `details.py`,
-  `script_view.py`, `search_view.py`, `theme.py`. Los hilos solo encolan mensajes;
+  `script_view.py`, `search_view.py`, `theme.py` (la fuente depende del idioma: `theme.font()` y,
+  en chino, Microsoft YaHei UI, también en las fuentes con nombre de Tk; `configure_styles` se
+  vuelve a llamar al cambiar de idioma y retiene las fuentes, que Tk tardaba en volver a crear).
+  Los hilos solo encolan mensajes;
   `_poll_messages` los atiende en el hilo de Tk. Las confirmaciones y avisos pasan por `app.ask`,
   `app.ask_save`, `app.inform` y `app.alert`, y el portapapeles por `app.read_clipboard`: los
   tests los sustituyen.
@@ -181,7 +194,9 @@ La GUI abre, por orden, el último archivo usado, `D2SV_OBSP` o el del juego.
 - `GUIA_MODDER.md`: atajos de teclado y qué se suele modificar. Si cambias un atajo, un menú o
   una prueba en el juego, actualízala en el mismo cambio, y también su versión inglesa,
   `GUIA_MODDER.en.md` (igual con `README.md` y `README.en.md`). La guía inglesa usa las rutas con
-  el vocabulario inglés (`Functions.onInit…`).
+  el vocabulario inglés (`Functions.onInit…`). `README.zh-CN.md` es corto: si cambia lo que cuenta
+  (el menú de idioma, el guardado, las rutas de Ctrl+G), actualízalo también, con la tipografía del
+  catálogo chino y su retrotraducción para que el usuario la revise.
 
 Solo biblioteca estándar, sin dependencias externas. La CI (Windows, Python 3.10–3.13)
 lo comprueba importando los módulos sin instalar nada. Los tests que necesitan el
@@ -253,7 +268,7 @@ encuentran.
 
 - **El idioma nunca cambia un byte** de lo que se guarda, se exporta o se escribe en un parche, ni
   las huellas: el núcleo usa el vocabulario canónico y solo la interfaz lo traduce. Un parche
-  creado en un idioma se aplica en el otro (`tests/test_i18n.py` lo comprueba, también con el
+  creado en un idioma se aplica en los otros (`tests/test_i18n.py` lo comprueba, también con el
   archivo real).
 
 - **Sin pérdidas.** Un objeto no editado conserva sus bytes exactos, y editar y revertir

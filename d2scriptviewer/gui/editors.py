@@ -132,7 +132,7 @@ class ReferencePicker(tk.Toplevel):
         else:
             current_text = current_info.label() if current_info else _("(no existe)")
             now = _("Ahora apunta a: {target}  [{identity}]").format(target=current_text, identity=identity_text(*current))
-        ttk.Label(self, text=title, style="TLabel", padding=(14, 12, 14, 0), font=("Segoe UI Semibold", 11)).pack(anchor="w")
+        ttk.Label(self, text=title, style="TLabel", padding=(14, 12, 14, 0), font=theme.font(11, bold=True)).pack(anchor="w")
         ttk.Label(self, text=now, style="Muted.TLabel", padding=(14, 2, 14, 8)).pack(anchor="w")
         top = ttk.Frame(self, padding=(14, 0, 14, 6))
         top.pack(fill="x")
@@ -229,7 +229,7 @@ class FillNullDialog(tk.Toplevel):
         owner, field, role = slot
         role_text = {"campo": _("valor del campo"), "elemento": _("elemento de la lista"),
                      "par": _("valor de un par")}.get(role, role)
-        ttk.Label(self, text=title, padding=(14, 12, 14, 0), font=("Segoe UI Semibold", 11)).pack(anchor="w")
+        ttk.Label(self, text=title, padding=(14, 12, 14, 0), font=theme.font(11, bold=True)).pack(anchor="w")
         ttk.Label(
             self,
             text=_("Hueco: {slot} ({role}). Se copia un objeto de una clase que ya aparece en este mismo hueco en el "

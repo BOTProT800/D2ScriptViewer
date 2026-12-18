@@ -1,12 +1,12 @@
 # SPDX-FileCopyrightText: 2026 BOTProT800
 # SPDX-License-Identifier: MIT
 
-"""Idioma de la interfaz (fase 12): ``_()``, ``ngettext()`` y ``pgettext()`` al estilo de gettext.
+"""Idioma de la interfaz (fases 12 y 13): ``_()``, ``ngettext()`` y ``pgettext()`` al estilo de gettext.
 
-La clave de cada texto es el español que ya está en el código, y el catálogo inglés vive
-en :mod:`.i18n_en`, un módulo de Python: no hay archivos de datos, así que el ejecutable
-no cambia. Si a un texto le faltara la traducción, se vería en español (los tests lo
-impiden).
+La clave de cada texto es el español que ya está en el código, y cada catálogo vive en un
+módulo de Python: el inglés en :mod:`.i18n_en` y el chino simplificado en
+:mod:`.i18n_zh_hans`. No hay archivos de datos, así que el ejecutable no cambia. Si a un
+texto le faltara la traducción, se vería en español (los tests lo impiden).
 
 Qué se traduce y qué no:
 
@@ -28,20 +28,24 @@ from __future__ import annotations
 
 import os
 import string
+from typing import Iterable
 
 SPANISH = "es"
 ENGLISH = "en"
+#: Chino simplificado (fase 13). En minúsculas: ``D2SV_LANG`` se compara en minúsculas, y
+#: BCP 47 no distingue mayúsculas.
+CHINESE = "zh-hans"
 #: Los idiomas de la interfaz, con su nombre en su propio idioma (el menú los muestra así).
-LANGUAGES = {ENGLISH: "English", SPANISH: "Español"}
+LANGUAGES = {ENGLISH: "English", SPANISH: "Español", CHINESE: "简体中文"}
 #: El idioma de la interfaz mientras no se elija otro en el menú.
 DEFAULT_LANGUAGE = ENGLISH
 #: Variable de entorno que fija el idioma de la interfaz sin guardarlo (tests y revisión).
 LANGUAGE_ENV = "D2SV_LANG"
-#: El menú de idioma se entiende en los dos idiomas: no se traduce.
-MENU_LABEL = "Idioma / Language"
+#: El menú de idioma se entiende en todos los idiomas: no se traduce.
+MENU_LABEL = "Idioma / Language / 语言"
 
 #: Separador de miles de ``{n:,}`` en cada idioma de la interfaz.
-_GROUPING = {SPANISH: " ", ENGLISH: ","}
+_GROUPING = {SPANISH: " ", ENGLISH: ",", CHINESE: ","}
 
 _language = SPANISH
 _grouping = ","
@@ -54,11 +58,15 @@ def _catalog(code: str) -> tuple[dict[object, str], dict[tuple[str, str], tuple[
         from . import i18n_en
 
         return i18n_en.MESSAGES, i18n_en.PLURALS
+    if code == CHINESE:
+        from . import i18n_zh_hans
+
+        return i18n_zh_hans.MESSAGES, i18n_zh_hans.PLURALS
     return {}, {}
 
 
 def set_language(code: str) -> None:
-    """Activa el idioma ``code`` (``es`` o ``en``) para todo el proceso."""
+    """Activa el idioma ``code`` (una clave de :data:`LANGUAGES`) para todo el proceso."""
     global _language, _grouping, _messages, _plurals
     if code not in LANGUAGES:
         raise ValueError(f"Idioma desconocido: {code!r}")
@@ -116,11 +124,19 @@ def pgettext(context: str, message: str) -> Template:
 
 
 def ngettext(singular: str, plural: str, count: int) -> Template:
-    """La forma de ``count``: ``singular`` con 1 y ``plural`` con cualquier otro número (en los dos idiomas)."""
+    """La forma de ``count``: ``singular`` con 1 y ``plural`` con cualquier otro número.
+
+    Vale para los tres idiomas: el chino, que no tiene plural, da la misma forma en las dos posiciones.
+    """
     forms = _plurals.get((singular, plural))
     if forms is not None:
         singular, plural = forms
     return Template(singular if count == 1 else plural)
+
+
+def join(items: Iterable[str]) -> str:
+    """Une una enumeración con el separador del idioma activo: «, » o, en chino, «、» (fase 13)."""
+    return pgettext("separador", ", ").join(items)
 
 
 def N_(message: str, context: str | None = None) -> str:
@@ -145,7 +161,7 @@ def canonical(shown_text: str, context: str | None = None) -> str:
 
 
 def variants(message: str, context: str | None = None) -> tuple[str, ...]:
-    """``message`` y su traducción en cada idioma (Ctrl+G acepta las dos formas)."""
+    """``message`` y su traducción en cada idioma (Ctrl+G acepta todas las formas)."""
     key: object = message if context is None else (context, message)
     found = [message]
     for code in LANGUAGES:

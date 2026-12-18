@@ -1,5 +1,166 @@
 # Plan maestro: D2ScriptViewer — visor y editor de `scripts.obsp` (Darksiders II Deathinitive Edition, PC)
 
+> **Fase 13 cerrada (2026-12-16): chino simplificado, en beta.** El usuario miró la interfaz en
+> chino y la dio por buena («Se ve bien»): era el paso 4. Con eso se escribió el paso 5:
+>
+> - `README.zh-CN.md`, corto: qué es, antes de empezar, descarga, el menú de idioma, las rutas de
+>   Ctrl+G (con los 14 términos en los tres idiomas y los separadores ASCII) y el aviso de la beta.
+>   Enlaza la guía inglesa. Su retrotraducción está al final de `build\revision-zh-hans.md`.
+> - Los README y las guías en español e inglés: el menú con tres idiomas, `zh-hans`, la tabla de
+>   términos con la columna china y el enlace al README chino.
+>
+> Los 16 criterios de la sección 7:
+>
+> 1. **Módulos:** `i18n_zh_hans.py` es solo biblioteca estándar y está en `MODULES`; el `.spec` y
+>    `BUNDLED` no cambian: sí.
+> 2. **Catálogos:** traducción en los dos con los mismos marcadores, sin entradas de más y sin
+>    claves repetidas (el test con `ast` lee los dos archivos): sí. `collect_messages` recoge ahora
+>    las llamadas con texto literal de `i18n.py` (el separador de `join`).
+> 3. **Chino:** sin marcas del español ni «», puntuación y espacios, una sola forma de plural, la
+>    raíz `(根)`, términos del glosario: sí. Ajuste: «lleva algún ideograma» se comprueba en los
+>    textos con letras latinas fuera de los marcadores (lo que no tiene letras, como
+>    `{position:,}` o «、», no puede quedarse en inglés), con siete excepciones: las teclas, `BOD`
+>    y un número en hexadecimal.
+> 4. **Vocabulario:** traducciones distintas en cada contexto y alias de Ctrl+G sin choques entre
+>    los tres idiomas: sí.
+> 5. **GUI en chino:** `ChineseGuiTests` recorre la interfaz y no deja restos: sí. Además del menú
+>    trilingüe y los nombres de los idiomas, el recorrido no cuenta como resto los nombres de
+>    archivo que pone el test, el texto de un error del sistema («No such file or directory», que
+>    también sale así en español) ni los literales `null`, `true` y `false`. Una palabra inglesa
+>    suelta tampoco cuenta si puede ser un nombre del juego (el campo `Script` del fixture); las
+>    frases enteras del catálogo inglés, sí.
+> 6. **Fuentes:** YaHei UI en las fuentes con nombre (las filas de los árboles), en los estilos y
+>    en los detalles; Segoe UI al volver; sin la familia, Segoe UI y ningún error: sí.
+> 7. **Persistencia:** `zh-hans` se guarda y una ventana nueva arranca en chino;
+>    `D2SV_LANG=zh-hans` manda y no se guarda: sí.
+> 8. **Cambio en caliente:** sí, 115–215 ms con el chino incluido, lo mismo que HEAD el mismo día
+>    (130–229 ms; nota de abajo).
+> 9. **Independencia del idioma:** el mismo parche, archivo guardado y exportación en los tres
+>    idiomas, y cada parche se aplica en los otros dos, con fixtures y con el archivo real: sí.
+> 10. **Ctrl+G:** ida y vuelta china en las 1 145 518 filas, con la excepción de `wailing_host`
+>     (72,0 s y 75,1 s); «复制属性路径» y «复制完整路径» copian en chino y Ctrl+G vuelve con lo
+>     copiado (`test_copy_paths_in_chinese`): sí. La ida y vuelta española tarda 55,8–56,9 s,
+>     más del 10 % sobre los 48,6 s de la fase 12, pero HEAD tarda hoy 55,1–55,8 s: la fase añade
+>     un 1–2 %.
+> 11. **Búsqueda en el objeto en chino:** el recorrido busca por los tipos traducidos: sí.
+> 12. **CLI:** `info`, `list`, `show`, `disasm`, `hash`, `patch crear` y `patch aplicar` dan la
+>     misma salida que HEAD, salvo la carpeta de salida y el tiempo de la comprobación; el archivo
+>     aplicado es idéntico: sí.
+> 13. **Ejecutable:** la autoprueba comprueba los dos catálogos y las plantillas, construye la
+>     ventana en los tres idiomas y nombra la fuente china: sí.
+> 14. **Revisión:** el glosario y la muestra (paso 1, «Aprobado») y la vista de la interfaz
+>     (paso 4, «Se ve bien»): sí.
+> 15. **Suite:** en verde con `D2SV_OBSP`, ninguno omitido, código 0: sí (la última ejecución, en
+>     la nota de los pasos 2 y 3 y repetida al cerrar).
+> 16. **Documentación:** el plan, `CLAUDE.md`, `CHANGELOG.md` (`[Unreleased]`, con el aviso de la
+>     beta), los cuatro README y guías, `README.zh-CN.md` y el clasificador
+>     `Natural Language :: Chinese (Simplified)`: sí. `CREDITS.md` no cambia: no entró material
+>     externo, y la fuente es del sistema y no se incluye.
+>
+> La versión (sería la 1.3.0) y la release las decide el usuario.
+
+> **Fase 13, pasos 2 y 3 hechos (2026-12-16); falta la revisión visual del usuario (paso 4).**
+>
+> - **Catálogo:** `i18n_zh_hans.py` tiene los 542 textos y los 25 plurales. Entran dos claves nuevas
+>   en los dos catálogos:
+>   - `("separador", ", ")`, de `i18n.join`: las enumeraciones de la interfaz usan «、» en chino;
+>   - `"{count} {kind}"`, el detalle del resumen de un parche, que era un f-string. El resumen no
+>     se escribe en el parche: los bytes no cambian.
+> - **Retrotraducción** del catálogo entero en `build\revision-zh-hans.md`: 569 filas, 219 dicen lo
+>   mismo palabra por palabra y 8 dudas marcadas, juntas al principio de esa parte.
+> - **Tests:** cada catálogo por separado; los propios del chino (tipografía, ideogramas, una sola
+>   forma de plural, `(根)`, términos del glosario); alias de Ctrl+G sin choques entre los tres
+>   idiomas; el recorrido de la interfaz parametrizado (`ChineseGuiTests` busca restos de español
+>   y de inglés); fuentes, cambio en caliente y persistencia en chino; independencia del idioma con
+>   los tres; y la ida y vuelta china en el archivo real (`RealChinesePathTests`).
+> - **Suite** con `D2SV_OBSP` (copia verificada del original): 321 tests en verde, ninguno omitido,
+>   código 0. Los dos últimos cambios (fuentes retenidas y persistencia en chino) solo tocan la
+>   GUI; `tests.test_gui` y `tests.test_repository` se repasaron después: 74 en verde.
+> - **Medidas** con el archivo real:
+>   - Ida y vuelta de Ctrl+G: china 72,0 s y 75,1 s, inglesa 68,2 s y 73,7 s.
+>   - La española tarda 55,8–56,9 s, más del 10 % sobre los 48,6 s de la fase 12. Pero HEAD tarda
+>     hoy 55,1–55,8 s en la misma máquina: es la máquina, y la fase 13 añade un 1–2 %.
+>   - Cambio en caliente: HEAD da hoy 130–229 ms; esta versión, 115–215 ms con el chino incluido.
+>     En la fase 12 eran 72–112 ms; la máquina va más lenta.
+> - **Corregido al medir:**
+>   - Cambiar a o desde el chino llegaba a 250 ms: Tk liberaba las fuentes de Microsoft YaHei UI al
+>     destruir los paneles y las volvía a crear. Ahora `theme._hold_fonts` las retiene mientras
+>     viva la ventana.
+>   - Un reparto de paneles pendiente (`after_idle`) de un cambio anterior corría sobre el panel
+>     destruido, ahora que `_rebuild_ui` atiende los eventos pendientes tras aplicar los estilos.
+>     Se cancela antes de destruir.
+> - **Ejecutable:** `dist\D2ScriptViewer.exe` (11,8 MB). La autoprueba da «chino con 542 y 25» y
+>   construye la ventana en los tres idiomas con la fuente Microsoft YaHei UI.
+> - **Visto de paso, ya estaba en la 1.2.0** (HEAD hace lo mismo) y queda fuera de la fase:
+>   - cada cambio de idioma deja 14 comandos de Tcl y unos 80 objetos sin liberar;
+>   - al pasar `tests.test_gui` solo, salen avisos «main thread is not in main loop» de
+>     `Variable.__del__`.
+
+> **Fase 13, paso 1 aprobado (2026-12-16).** El usuario aprobó sin cambios el glosario (103
+> términos) y la muestra (49 mensajes), con su retrotraducción, de `build\revision-zh-hans.md`. Son
+> más términos que los 70 previstos: el glosario cubre todas las palabras que se repiten en el
+> catálogo. Lo aprobado incluye:
+>
+> - las reglas de tipografía;
+> - «Restaurar original…» como 恢复原始备份… («restaurar la copia original»);
+> - «Duplicar» como 创建副本 («crear una copia»), porque 复制 queda para «copiar»;
+> - el botón «否» en «(«No» los descarta.)».
+
+> **Fase 13 propuesta (2026-12-16): chino simplificado como tercer idioma de la interfaz.** El
+> usuario pidió el plan y eligió las cuatro recomendaciones:
+>
+> 1. **Traducción:** la hace Claude con un glosario fijo, sin revisión nativa previa. El usuario
+>    revisa el glosario y una muestra con su retrotraducción al español, y mira la interfaz
+>    en chino (si se ve bien, no si dice bien). La release y `README.zh-CN.md` la presentan como
+>    traducción asistida, en beta, e invitan a corregirla.
+> 2. **Vocabulario:** se traduce todo, como en inglés. Los 14 términos de ruta (`函数.onInit.0x004E`,
+>    `键`/`值`, la raíz), los tipos y las categorías salen en chino. Ctrl+G acepta los tres
+>    vocabularios en los tres idiomas, y los parches siguen con la ruta canónica.
+> 3. **Documentación:** solo `README.zh-CN.md`, corto: qué es, cómo se usa, el menú de idioma y
+>    el aviso de la beta. Enlaza la guía inglesa. La guía no se triplica.
+> 4. **Menú:** «Idioma / Language / 语言», con la entrada «简体中文» detrás de «English» y
+>    «Español».
+>
+> Decisiones técnicas de Claude, tomadas al analizar el código (se pueden discutir):
+>
+> - **Código `zh-hans`, en minúsculas.** `initial_language` pasa `D2SV_LANG` a minúsculas, y
+>   BCP 47 no distingue mayúsculas. Deja sitio a un `zh-hant`. El catálogo va en
+>   `i18n_zh_hans.py`, con la misma forma que `i18n_en.py` (`MESSAGES`, `PLURALS`, `_merge`) y
+>   el glosario al principio, en un comentario (español → chino → retrotraducción), para quien
+>   corrija.
+> - **Sin cambios de mecanismo:** `_()`, `pgettext`, `ngettext`, `Deferred`, `PathText` y
+>   `variants` ya admiten un tercer catálogo. `_catalog` pasa a una tabla por idioma.
+>   - El chino no tiene plural: `PLURALS` da la misma forma en las dos posiciones, con
+>     clasificador (`{count:,} 个元素`).
+>   - Los miles llevan coma («7,862»).
+> - **Tipografía**, fijada en el glosario y comprobada por un test:
+>   - la prosa lleva puntuación de ancho completo (，。：？！) y comillas “…” en vez de «…»;
+>   - los marcadores, rutas, hashes, teclas y nombres del juego siguen en ASCII;
+>   - la raíz lleva paréntesis ASCII, `(根)`, porque `parse_path_label` la reconoce por «(».
+> - **Fuentes:** en chino, la interfaz usa «Microsoft YaHei UI» (`msyh.ttc` está en este Windows
+>   en español) en lugar de «Segoe UI».
+>   - Medido con Tk 8.6.13: con Segoe UI, Tk ya dibuja los caracteres chinos por respaldo, pero en
+>     una línea de 17 px a 10 pt, frente a 19 px con YaHei UI. La fila del árbol (24 px) cabe con
+>     las dos.
+>   - Hoy las fuentes están escritas en `theme.py` y en cuatro sitios más (`details.py`, dos en
+>     `editors.py` y `property_view.py`): pasan a funciones de `theme.py` que dependen del idioma.
+>   - Las filas de los árboles usan `TkDefaultFont`, que no fija el tema: en chino se cambia su
+>     familia, y la de `TkTextFont` y `TkHeadingFont`.
+>   - `configure_styles` se vuelve a llamar en `_rebuild_ui`.
+>   - El volcado hexadecimal sigue en Cascadia Mono: solo muestra datos.
+>   - Si la familia no existe, se queda Segoe UI con el respaldo de Tk.
+> - **Sin cambiar:** se arranca en inglés sin seguir el idioma de Windows (decisión del
+>   2026-11-20), y la CLI y el informe de la autoprueba siguen en español.
+> - **Fuera del alcance:** Ctrl+G no acepta puntuación de ancho completo (`。`, `．`, `［`, `：`);
+>   las rutas se pegan desde «Copiar ruta», y `README.zh-CN.md` lo dice. El chino tradicional, los
+>   diálogos nativos de Windows (siguen el idioma del sistema) y traducir la guía.
+>
+> **Volumen**, medido: 540 textos (57 con contexto) y 25 plurales, unas 3 300 palabras; 247 llevan
+> marcadores y 221 tienen tres palabras o menos.
+>
+> Criterios y orden de trabajo en la fase 13 de la sección 7. La versión (sería la 1.3.0) y la
+> release las decide el usuario.
+
 > **Versión 1.2.0 publicada (2026-11-20).** El usuario pidió que el push y la etiqueta los hiciera
 > Claude, y que se señalara el tema de la versión con las notas de la release y con temas en el
 > repositorio.
@@ -1190,9 +1351,10 @@ Tres zonas, con el estilo visual de Darkstractor:
 - **Detalles (derecha/abajo).** Ruta, nombre, clase, carpeta, grupo, id, tipo, offset y tamaño.
   Pestañas: Hex | Referencias ("apunta a" / "usado por") | Script.
 - **Barra de estado.** Estado del archivo (original / modificado), número de cambios pendientes y ruta.
-- **Idioma (fase 12).** Menú «Idioma / Language», antes de Ayuda, con «English» y «Español». El
-  cambio se aplica al momento y se guarda. En inglés, las filas fijas de los scripts y de los
-  pares se ven en inglés (`Functions`, `value`), y Ctrl+G acepta los dos vocabularios.
+- **Idioma (fases 12 y 13).** Menú «Idioma / Language / 语言», antes de Ayuda, con «English»,
+  «Español» y «简体中文» (en beta). El cambio se aplica al momento y se guarda. En inglés y en
+  chino, las filas fijas de los scripts y de los pares se ven en ese idioma (`Functions`, `value`;
+  `函数`, `值`), y Ctrl+G acepta los tres vocabularios. En chino, la interfaz usa Microsoft YaHei UI.
 - **Acciones.** Abrir (Ctrl+O), Guardar (Ctrl+S), Guardar como, Deshacer/Rehacer (Ctrl+Z / Ctrl+Y),
   Revertir objeto, Cambios pendientes, Restaurar original, Buscar en el objeto (Ctrl+F; F3 y
   Mayús+F3 recorren los resultados), Buscar en todo el archivo (Ctrl+Mayús+F), Ir a la ruta
@@ -1562,6 +1724,96 @@ Decisiones del 2026-11-19 en la nota del principio.
 14. **Documentación:** el plan (nota y secciones 6 y 7), `CLAUDE.md` (la regla del idioma y el
     mapa del código), `CHANGELOG.md` (`[Unreleased]`), el README y `GUIA_MODDER.md` (el menú),
     y `README.en.md` y `GUIA_MODDER.en.md`. `CREDITS.md` no cambia.
+
+No hace falta prueba en el juego: no cambia el formato ni el guardado.
+
+### Fase 13 — Chino simplificado
+
+Decisiones del 2026-12-16 en la nota del principio.
+
+**Orden de trabajo**, con un punto de control tras el paso 1 y otro tras el paso 4:
+
+1. **Glosario y muestra.** Unos 70 términos y unos 40 mensajes, cada uno con su retrotraducción
+   al español, en `build\revision-zh-hans.md` (fuera del repositorio):
+   - los términos: el vocabulario de las rutas, los tipos y las categorías, y las palabras clave
+     de la interfaz (objeto, propiedad, referencia, parche, copia del original, cambios
+     pendientes…);
+   - los mensajes: los menús, guardar, los avisos de edición y los errores de Ctrl+G.
+
+   **El usuario los aprueba** antes de seguir.
+2. **Mecanismo, fuentes y tests generalizados:**
+   - `i18n` con la tabla de catálogos;
+   - `theme` con las fuentes por idioma;
+   - el menú trilingüe;
+   - los tests de la fase 12 recorren cada catálogo y cada idioma, no solo el inglés.
+3. **Catálogo completo.** Las 540 entradas y los 25 plurales, más la retrotraducción del catálogo
+   entero en el archivo de revisión, con las dudas marcadas. Una retrotraducción a ciegas, por un
+   subagente que no vea el español, solo si el usuario la aprueba.
+4. **Revisión visual del usuario:** la interfaz en chino, buscando cuadros vacíos, textos cortados
+   y columnas o botones que no caben. Claude no hace capturas: mide con `font.measure` lo que el
+   usuario señale.
+5. **`README.zh-CN.md` y cierre.**
+
+**Hecho cuando:**
+
+1. **Módulos:** `i18n_zh_hans.py` usa solo la biblioteca estándar y está en `MODULES`. El
+   `.spec` y `BUNDLED` no cambian.
+2. **Catálogos** (`tests/test_i18n.py`, ahora con cada catálogo):
+   - todo texto tiene traducción en los dos, con los mismos marcadores;
+   - no sobran entradas ni hay claves repetidas (el test con `ast` lee los dos archivos).
+3. **Chino** (tests propios):
+   - ninguna traducción lleva marcas del español ni «»;
+   - todas llevan algún carácter chino, salvo una lista explícita (`Hash`, `SHA-256`…);
+   - la prosa no lleva `,` `;` `:` `?` ni `!` ASCII pegados a un carácter chino;
+   - la raíz es `(根)`, con paréntesis ASCII.
+4. **Vocabulario:**
+   - en cada contexto, las traducciones chinas son distintas entre sí (`canonical` y
+     `canonical_type` no dudan);
+   - la tabla de alias de Ctrl+G no tiene choques entre los tres idiomas.
+5. **GUI en chino** (fixtures): el recorrido de `EnglishGuiTests`, parametrizado por idioma, no
+   deja restos en español ni en inglés. Solo se exceptúan el menú trilingüe y los nombres de los
+   idiomas.
+6. **Fuentes:**
+   - en chino, `font.actual()` da «Microsoft YaHei UI» en las etiquetas, el árbol y los
+     detalles, y al volver a otro idioma, Segoe UI;
+   - sin la familia, Segoe UI y ningún error.
+7. **Persistencia:**
+   - se guarda `zh-hans` y una ventana nueva arranca en chino;
+   - `D2SV_LANG=zh-hans` manda;
+   - sin nada elegido, inglés.
+8. **Cambio en caliente** entre los tres idiomas, en cualquier orden:
+   - se conserva lo mismo que en la fase 12 y se vuelven a aplicar los estilos;
+   - los paneles sustituidos se liberan;
+   - medido con el archivo real, del orden de los 72–112 ms de la fase 12.
+9. **Independencia del idioma** (fixtures y archivo real):
+   - el mismo parche (salvo `creado`), el mismo archivo guardado y la misma exportación en los
+     tres idiomas;
+   - un parche creado en cualquiera se aplica en los otros dos.
+10. **Ctrl+G:**
+    - los términos chinos valen en las tres interfaces, y «Copiar ruta» copia en chino;
+    - con el archivo real, ida y vuelta de la etiqueta china en las 1 145 518 filas, con la
+      excepción de `wailing_host` de la fase 12;
+    - la ida y vuelta española no tarda más de un 10 % sobre los 48,6 s de la fase 12.
+11. **Búsqueda en el objeto en chino:** compara con los tipos traducidos.
+12. **CLI:** su salida no cambia.
+13. **Ejecutable:** el `.exe` se construye y la autoprueba:
+    - comprueba los marcadores de los dos catálogos;
+    - comprueba las plantillas en los tres idiomas;
+    - construye la ventana en los tres (menús «Archivo», «File» y «文件»);
+    - dice qué fuente china encontró.
+14. **Revisión:** el usuario aprobó el glosario y la muestra (paso 1) y dio por buena la vista
+    de la interfaz en chino (paso 4).
+15. **Suite:** todos los tests en verde, ninguno omitido con `D2SV_OBSP`, código de salida 0.
+16. **Documentación:**
+    - el plan (nota y secciones 6 y 7) y `CLAUDE.md` (la regla del idioma con los catálogos en
+      plural, el mapa del código y la nueva copia del README que sincronizar);
+    - `CHANGELOG.md` (`[Unreleased]`, con el aviso de la beta);
+    - `README.md`, `README.en.md`, `GUIA_MODDER.md` y `GUIA_MODDER.en.md` (el menú con tres
+      idiomas y el enlace al README chino);
+    - `README.zh-CN.md`, nuevo, y el clasificador `Natural Language :: Chinese (Simplified)` en
+      `pyproject.toml`;
+    - `CREDITS.md` no cambia: no entra material externo, y la fuente es del sistema y no se
+      incluye.
 
 No hace falta prueba en el juego: no cambia el formato ni el guardado.
 

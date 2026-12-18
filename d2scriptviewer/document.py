@@ -357,7 +357,7 @@ class Document:
         similar = difflib.get_close_matches(key, list(self._by_path), n=bod.SUGGESTIONS, cutoff=0.6)
         name = text[start:end].strip()
         if similar:
-            names = ", ".join(_("«{name}»").format(name=self._by_path[path].path) for path in similar)
+            names = i18n.join(_("«{name}»").format(name=self._by_path[path].path) for path in similar)
             raise PathError(_("No hay ningún objeto «{name}». Parecidos: {similar}").format(name=name, similar=names),
                             start, end)
         raise PathError(_("No hay ningún objeto «{name}»").format(name=name), start, end)

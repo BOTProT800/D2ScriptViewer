@@ -1264,7 +1264,7 @@ class LanguageGuiTests(TempDirMixin, unittest.TestCase):
         self.assertEqual(top[-2:], [i18n.MENU_LABEL, "Ayuda"])
         menu = app.nametowidget(app.menubar.entrycget(i18n.MENU_LABEL, "menu"))
         self.assertEqual([(menu.type(index), menu.entrycget(index, "label")) for index in range(menu.index("end") + 1)],
-                         [("radiobutton", "English"), ("radiobutton", "Español")])
+                         [("radiobutton", "English"), ("radiobutton", "Español"), ("radiobutton", "简体中文")])
         self.assertEqual(app.language_var.get(), "es")
         menu.invoke(0)  # English
         self.assertEqual(i18n.language(), "en")
@@ -1364,6 +1364,107 @@ class LanguageGuiTests(TempDirMixin, unittest.TestCase):
                 gc.enable()
         self.assertEqual([ref() is None for ref in old], [True, True, True])
 
+    def test_switch_to_chinese_and_back(self) -> None:
+        """Fase 13: el chino conserva lo mismo que el inglés, y se vuelve sin dejar rastro."""
+        from d2scriptviewer import i18n
+
+        app = self.make_app()
+        self.addCleanup(app.destroy)
+        document = self.open_fixture(app)
+        desc = document.find("death/death_desc")[0].position
+        app.navigate(desc)
+        tree = document.bod(desc)
+        health = next(path for path, node in bod.walk(tree.root) if path and bod.path_label(tree, path) == "Health")
+        self.assertIsNone(app.commit_text_edit(bod.resolve(tree, health), health, "250"))
+        app.property_view.reveal(health)
+        app.object_tree.set_group_mode("Ruta")
+        app.object_tree.refresh()
+        app.update()
+
+        self.assertTrue(app.change_language(i18n.CHINESE))
+        app.update()
+        self.assertEqual((app.position, document.change_count), (desc, 1))
+        self.assertEqual(app.property_view.selected()[1], health)
+        self.assertTrue(app.edit_menu.entrycget(0, "label").startswith("撤销：编辑 death/death_desc · Health"))
+        self.assertIn("文件", menu_labels(app))
+        self.assertIn(i18n.MENU_LABEL, menu_labels(app))
+        self.assertIn("Darksiders II Deathinitive Edition 的 scripts.obsp", app.title())
+        self.assertEqual(app.object_tree.group_var.get(), "路径")
+        self.assertEqual(app.status_var.get(), "界面语言：简体中文")
+        app.undo()
+        self.assertEqual(app.status_var.get(), "已撤销：编辑 death/death_desc · Health")
+        app.redo()
+        for code, menu in (("en", "File"), ("es", "Archivo"), (i18n.CHINESE, "文件")):
+            with self.subTest(idioma=code):
+                self.assertTrue(app.change_language(code))
+                app.update()
+                self.assertIn(menu, menu_labels(app))
+                self.assertEqual(app.property_view.selected()[1], health)
+
+    def test_copy_paths_in_chinese(self) -> None:
+        """Fase 13: «复制属性路径» y «复制完整路径» copian en chino, y Ctrl+G vuelve con lo copiado."""
+        from d2scriptviewer import i18n
+
+        app = self.make_app(language=i18n.CHINESE)
+        self.addCleanup(app.destroy)
+        document = self.open_fixture(app)
+        script = next(info for info in document.objects if info.is_script)
+        app.navigate(script.position)
+        self.assertTrue(pump(app, lambda: app.property_view.document is not None))
+        tree = document.bod(script.position)
+        functions = next(index for index, field in enumerate(tree.root.fields) if field.name.text == "Funciones")
+        view = app.property_view
+        view.reveal((functions, 0))
+        copied: list[str] = []
+        view._copy = copied.append  # type: ignore[method-assign]
+        menu = view.context_menu(view.tree.selection()[0])
+        for label in ("复制属性路径", "复制完整路径"):
+            index = next(index for index in range(menu.index("end") + 1)
+                         if menu.type(index) == "command" and menu.entrycget(index, "label") == label)
+            menu.invoke(index)
+        self.assertTrue(copied[0].startswith("函数."), copied)
+        self.assertEqual(copied[1], f"{script.path} · {copied[0]}")
+        other = next(info for info in document.objects if not info.is_script)
+        app.navigate(other.position)
+        self.assertTrue(pump(app, lambda: app.property_view.document is not None))
+        app.go_to_location(copied[1])
+        self.assertTrue(pump(app, lambda: app.position == script.position and bool(app.property_view.tree.selection())))
+        self.assertEqual(app.property_view.selected()[1], (functions, 0))
+
+    def test_chinese_fonts(self) -> None:
+        """En chino, la fuente de la interfaz de Windows en chino; en los otros idiomas, la de siempre (fase 13)."""
+        from tkinter import font as tkfont
+
+        from d2scriptviewer import i18n
+        from d2scriptviewer.gui import theme
+
+        app = self.make_app()
+        self.addCleanup(app.destroy)
+        if theme.CHINESE_FAMILY not in tkfont.families(app):
+            self.skipTest(f"{theme.CHINESE_FAMILY} no está instalada")
+        originals = {name: tkfont.nametofont(name, app).cget("family") for name in theme.NAMED_FONTS}
+        self.assertEqual(theme.ui_family(), "Segoe UI")
+        self.assertTrue(app.change_language(i18n.CHINESE))
+        app.update()
+        self.assertEqual(theme.ui_family(), theme.CHINESE_FAMILY)
+        self.assertEqual(theme.font(10, bold=True), (theme.CHINESE_FAMILY, 10, "bold"))
+        for name in theme.NAMED_FONTS:
+            with self.subTest(fuente=name):
+                self.assertEqual(tkfont.nametofont(name, app).actual("family"), theme.CHINESE_FAMILY)
+        self.assertIn(theme.CHINESE_FAMILY, str(ttk.Style(app).lookup("TLabel", "font")))
+        self.assertIn(theme.CHINESE_FAMILY, str(app.details.info_text.cget("font")))
+        self.assertTrue(app.change_language("en"))
+        app.update()
+        self.assertEqual(theme.ui_family(), "Segoe UI")
+        self.assertEqual({name: tkfont.nametofont(name, app).cget("family") for name in theme.NAMED_FONTS}, originals)
+        self.assertIn("Segoe UI", str(ttk.Style(app).lookup("TLabel", "font")))
+        # Sin la fuente china, la interfaz china sigue con Segoe UI (Tk dibuja los caracteres con otra).
+        with mock.patch.object(theme.tkfont, "families", return_value=("Segoe UI",)):
+            self.assertTrue(app.change_language(i18n.CHINESE))
+            app.update()
+            self.assertEqual(theme.ui_family(), "Segoe UI")
+            self.assertIn("文件", menu_labels(app))
+
     def test_refused_while_saving(self) -> None:
         from d2scriptviewer import i18n
 
@@ -1405,6 +1506,27 @@ class LanguageGuiTests(TempDirMixin, unittest.TestCase):
                 finally:
                     app.destroy()
             self.assertEqual(json.loads(settings.config_path().read_text(encoding="utf-8"))["language"], "es")
+            # Fase 13: el chino se guarda y se recupera igual, y D2SV_LANG también puede pedirlo.
+            app = self.make_app(persist_settings=True)
+            try:
+                self.assertTrue(app.change_language(i18n.CHINESE))
+            finally:
+                app.destroy()
+            self.assertEqual(json.loads(settings.config_path().read_text(encoding="utf-8"))["language"], "zh-hans")
+            app = self.make_app(persist_settings=True)
+            try:
+                self.assertEqual((i18n.language(), app.language_var.get()), ("zh-hans", "zh-hans"))
+                self.assertIn("文件", menu_labels(app))
+                self.assertTrue(app.change_language("es"))
+            finally:
+                app.destroy()
+            with mock.patch.dict(os.environ, {i18n.LANGUAGE_ENV: "zh-hans"}):
+                app = self.make_app(persist_settings=True)
+                try:
+                    self.assertIn("文件", menu_labels(app))
+                finally:
+                    app.destroy()
+            self.assertEqual(json.loads(settings.config_path().read_text(encoding="utf-8"))["language"], "es")
         self.assertEqual(i18n.language(), "es")  # cerrar la ventana devuelve el idioma de la CLI
 
 
@@ -1416,8 +1538,33 @@ SPANISH_TEXT = re.compile(
     r"cambios|copiar|guardar|buscar|abrir|editar|deshacer|rehacer|nulo|clave|valor|tipo|nombre|lista|cadena|"
     r"referencia|tramo|elemento|elementos|funciones|miembros|estados|resultado|resultados)\b)"
 )
-#: Lo único que la interfaz inglesa muestra en español: el nombre del idioma y el menú que se lee en los dos.
-BILINGUAL = {"Español", "Idioma / Language"}
+#: Rastros del inglés en la interfaz china: palabras corrientes del inglés, en minúscula (los nombres del
+#: juego van en mayúscula o con «_»), y cualquier frase entera del catálogo inglés. Los literales de valor
+#: (``null``, ``true``, ``false``) se escriben igual en los tres idiomas.
+ENGLISH_TEXT = re.compile(
+    r"\b(the|of|and|or|is|are|was|were|not|to|in|on|at|with|for|from|that|it|its|be|has|have|no|cannot|"
+    r"could|does|there|will|only|first|before|after|already|select|choose|type|value|values|object|objects|file|"
+    r"files|path|property|change|changes|save|saved|open|edit|undo|redo|search|find|copy|backup|patch|export|"
+    r"item|items|list|string|reference|result|results)\b"
+)
+#: Lo que no es de la interfaz: nombres de archivo (los pone el test) y el texto de un error del sistema.
+NOT_INTERFACE = re.compile(r"[^\s“”（）：，。]*\.(?:json|obsp)|No such file or directory")
+
+
+def multilingual() -> set[str]:
+    """Lo que una interfaz muestra en otro idioma a propósito: el menú de idioma y el nombre de cada uno."""
+    from d2scriptviewer import i18n
+
+    return {i18n.MENU_LABEL, *i18n.LANGUAGES.values()}
+
+
+def english_catalog_texts() -> set[str]:
+    """Los textos ingleses que en chino se dicen de otra forma (un texto entero así es un resto)."""
+    from d2scriptviewer import i18n_en, i18n_zh_hans
+
+    found = {text for key, text in i18n_en.MESSAGES.items() if i18n_zh_hans.MESSAGES[key] != text}
+    found |= {form for key, forms in i18n_en.PLURALS.items() for form in forms if form not in i18n_zh_hans.PLURALS[key]}
+    return {text for text in found if "{" not in text and " " in text}  # una palabra suelta puede ser un nombre
 
 
 def visible_texts(widget: tk.Misc) -> list[str]:
@@ -1473,9 +1620,15 @@ def visible_texts(widget: tk.Misc) -> list[str]:
     return texts
 
 
-@requires_tk
-class EnglishGuiTests(TempDirMixin, unittest.TestCase):
-    """La interfaz en inglés no deja restos en español (criterio 4 de la fase 12)."""
+class InterfaceWalk(TempDirMixin):
+    """Recorre la interfaz entera en un idioma y busca restos de otros (criterio 4 de la fase 12, 5 de la 13)."""
+
+    language: str
+    #: Textos que el recorrido tiene que haber visto en el idioma: prueban que vio la interfaz traducida.
+    expected: tuple[str, ...]
+
+    def is_residue(self, line: str) -> bool:  # pragma: no cover - lo define cada idioma
+        raise NotImplementedError
 
     def setUp(self) -> None:
         from d2scriptviewer.gui.app import ViewerApp
@@ -1484,7 +1637,7 @@ class EnglishGuiTests(TempDirMixin, unittest.TestCase):
         patcher = mock.patch("d2scriptviewer.gui.app.messagebox")
         self.messagebox = patcher.start()
         self.addCleanup(patcher.stop)
-        self.app = ViewerApp(auto_open=False, persist_settings=False, language="en")
+        self.app = ViewerApp(auto_open=False, persist_settings=False, language=self.language)
         self.app.withdraw()
         self.addCleanup(self.app.destroy)
         self.app.ask = lambda _title, message, **_options: self.messages.append(message) or True
@@ -1508,12 +1661,16 @@ class EnglishGuiTests(TempDirMixin, unittest.TestCase):
         texts = self.texts + self.messages
         for call in self.messagebox.method_calls:
             texts += [str(argument) for argument in call.args]
+        allowed = multilingual()
         found = []
         for text in texts:
-            if text in BILINGUAL:
+            if text in allowed:
                 continue
             for line in text.splitlines():
-                if SPANISH_TEXT.search(line.replace("Español", "").replace("Idioma / Language", "")) and line not in found:
+                bare = line
+                for name in sorted(allowed, key=len, reverse=True):
+                    bare = bare.replace(name, "")
+                if self.is_residue(bare) and line not in found:
                     found.append(line)
         return found
 
@@ -1524,7 +1681,9 @@ class EnglishGuiTests(TempDirMixin, unittest.TestCase):
         tree = self.view.document
         return [path for path, _node in bod.walk(tree.root) if path][:limit] if tree is not None else []
 
-    def test_no_spanish_left(self) -> None:
+    def test_nothing_left_untranslated(self) -> None:
+        from d2scriptviewer import vocabulary
+
         app, view = self.app, self.view
         # Cada objeto, cada fila (con su pista y su menú contextual) y las pestañas de detalles.
         for info in self.document.objects:
@@ -1570,7 +1729,8 @@ class EnglishGuiTests(TempDirMixin, unittest.TestCase):
         app.undo()
         self.collect()
         # Búsqueda en el objeto: contador con resultados, sin ellos y por tipo.
-        for query in (("Health", "", ""), ("zzz", "", ""), ("", "string", ""), ("", "(any)", "")):
+        for query in (("Health", "", ""), ("zzz", "", ""), ("", vocabulary.shown_type("cadena"), ""),
+                      ("", vocabulary.shown_type("(cualquiera)"), "")):
             view.set_search_query(*query)
             view.run_search()
             self.collect()
@@ -1650,13 +1810,40 @@ class EnglishGuiTests(TempDirMixin, unittest.TestCase):
         app.apply_patch_file(folder / "missing.d2svpatch.json")
         app._about()
         self.assertTrue(app.change_language("es"))
-        self.assertTrue(app.change_language("en"))
+        self.assertTrue(app.change_language(self.language))
         self.collect()
         self.assertEqual(self.residue(), [])
-        # Que el recorrido de verdad vio la interfaz inglesa.
+        # Que el recorrido de verdad vio la interfaz traducida.
         joined = "\n".join(self.texts + self.messages)
-        for expected in ("Functions", "Pending Changes", "Original backup created", "Patch saved in", "Interface language"):
+        for expected in self.expected:
             self.assertIn(expected, joined)
+
+
+@requires_tk
+class EnglishGuiTests(InterfaceWalk, unittest.TestCase):
+    """La interfaz en inglés no deja restos en español."""
+
+    language = "en"
+    expected = ("Functions", "Pending Changes", "Original backup created", "Patch saved in", "Interface language")
+
+    def is_residue(self, line: str) -> bool:
+        return bool(SPANISH_TEXT.search(line))
+
+
+@requires_tk
+class ChineseGuiTests(InterfaceWalk, unittest.TestCase):
+    """La interfaz en chino no deja restos en español ni en inglés (fase 13)."""
+
+    language = "zh-hans"
+    expected = ("函数", "待保存的更改", "已创建原始备份", "补丁已保存到", "界面语言")
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.english = english_catalog_texts()
+
+    def is_residue(self, line: str) -> bool:
+        line = NOT_INTERFACE.sub("", line)
+        return bool(SPANISH_TEXT.search(line) or ENGLISH_TEXT.search(line)) or line.strip() in self.english
 
 
 def i18n_text(value: object) -> str:

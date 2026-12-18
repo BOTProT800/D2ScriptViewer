@@ -42,7 +42,7 @@ from .formats import bod
 from .formats.bod import Name
 from .formats.hashes import name_hash
 from .formats.obsp import STEAM_ORIGINAL_SHA256, identity_text
-from .i18n import N_, Deferred, _, ngettext, term
+from .i18n import N_, Deferred, _, join, ngettext, term
 
 PATCH_FORMAT = "d2svpatch"
 PATCH_VERSION = 1
@@ -575,7 +575,8 @@ def patch_summary(patch: dict[str, object]) -> str:
             kinds[operation.get("op", "?")] = kinds.get(operation.get("op", "?"), 0) + 1
     if not total:
         return _("sin cambios")
-    detail = ", ".join(f"{count} {term(str(kind), 'operación')}" for kind, count in sorted(kinds.items()))
+    detail = join(_("{count} {kind}").format(count=count, kind=term(str(kind), "operación"))
+                  for kind, count in sorted(kinds.items()))
     count = len(objects)
     return _("{objects}, {operations} ({detail})").format(
         objects=ngettext("{count:,} objeto", "{count:,} objetos", count).format(count=count),
