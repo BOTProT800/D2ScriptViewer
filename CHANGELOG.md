@@ -7,6 +7,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-17
+
 ### Added
 
 - Interfaz en chino simplificado (fase 13), **en beta**: es una traducción asistida por IA (Claude)

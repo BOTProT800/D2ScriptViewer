@@ -1,5 +1,17 @@
 # Plan maestro: D2ScriptViewer — visor y editor de `scripts.obsp` (Darksiders II Deathinitive Edition, PC)
 
+> **Versión 1.3.0 preparada (2026-12-17).** El usuario pidió publicarla. Recoge la fase 13 (chino
+> simplificado, en beta). `__version__` pasa a `1.3.0` y la sección `[Unreleased]` del
+> `CHANGELOG.md` queda como `[1.3.0] - 2026-12-17`.
+>
+> - **Estado en GitHub antes del push:** `origin/main` en `c32f3c9` (el plan de la 1.2.0); `main`
+>   lleva por delante el cierre de la fase 13 y este commit.
+> - **Comprobado en local:** 322 tests, ninguno omitido, con la copia del original (SHA
+>   `B46DD3DA…`) en `D2SV_OBSP`; `dist\D2ScriptViewer.exe` (11,3 MB, PyInstaller 6.22.3): la
+>   autoprueba dice «D2ScriptViewer 1.3.0 · Python 3.12.5 · congelado», 33 módulos, los dos
+>   catálogos con 542 textos y 25 plurales, y la ventana en los tres idiomas con la fuente
+>   Microsoft YaHei UI; código de salida 0.
+
 > **Fase 13 cerrada (2026-12-16): chino simplificado, en beta.** El usuario miró la interfaz en
 > chino y la dio por buena («Se ve bien»): era el paso 4. Con eso se escribió el paso 5:
 >
